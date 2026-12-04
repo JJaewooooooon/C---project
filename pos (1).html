@@ -1,0 +1,2861 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>스마트 매장 POS — 재고 및 매출 관리 시스템</title>
+  <style>
+    /* =========================================================================
+       1. DESIGN TOKENS & RESET (순수 CSS, 외부 CDN 없음)
+       ========================================================================= */
+    :root {
+      --bg-page: #f4f7fb;
+      --bg-surface: #ffffff;
+      --bg-subtle: #f8fafc;
+      --bg-muted: #f1f5f9;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+
+      --text-primary: #0f172a;
+      --text-secondary: #475569;
+      --text-muted: #64748b;
+
+      --brand: #2563eb;
+      --brand-hover: #1d4ed8;
+      --brand-soft: #eff6ff;
+      --brand-border: #bfdbfe;
+
+      --up-text: #059669;
+      --up-bg: #ecfdf5;
+      --up-border: #a7f3d0;
+
+      --down-text: #e11d48;
+      --down-bg: #fff1f2;
+      --down-border: #fecdd3;
+
+      --warn-text: #b45309;
+      --warn-bg: #fffbeb;
+      --warn-border: #fde68a;
+
+      --admin-bg: #0f172a;
+      --admin-surface: #1e293b;
+      --admin-border: #334155;
+
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+      --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.07);
+      --shadow-lg: 0 14px 32px rgba(15, 23, 42, 0.16);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Pretendard', 'Apple SD Gothic Neo', 'Malgun Gothic', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background-color: var(--bg-page);
+      color: var(--text-primary);
+      line-height: 1.5;
+      min-height: 100vh;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button, input, select, textarea {
+      font-family: inherit;
+      color: inherit;
+    }
+
+    button {
+      cursor: pointer;
+      border: none;
+      background: none;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .tabular {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .mono {
+      font-family: 'D2Coding', 'JetBrains Mono', Consolas, Monaco, monospace;
+    }
+
+    /* =========================================================================
+       2. LAYOUT & NAVIGATION
+       ========================================================================= */
+    .app-shell {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .topbar-admin {
+      background: var(--admin-bg);
+      color: #f8fafc;
+      border-bottom: 1px solid var(--admin-border);
+    }
+
+    .container {
+      width: 100%;
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 0 16px;
+    }
+
+    .topbar-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 0;
+      flex-wrap: wrap;
+    }
+
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: var(--brand);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 16px;
+      flex-shrink: 0;
+      box-shadow: 0 2px 6px rgba(37, 99, 235, 0.28);
+    }
+
+    .topbar-admin .brand-icon {
+      background: #334155;
+      border: 1px solid #475569;
+      box-shadow: none;
+    }
+
+    .brand-title-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .brand-title {
+      font-size: 17px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    .brand-sub {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .topbar-admin .brand-sub {
+      color: #94a3b8;
+    }
+
+    .main-content {
+      flex: 1;
+      padding: 18px 0 36px;
+    }
+
+    /* Tabs */
+    .tab-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 6px;
+      margin-bottom: 18px;
+      overflow-x: auto;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .tab-btn {
+      padding: 9px 16px;
+      border-radius: 10px;
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+
+    .tab-btn:hover {
+      background: var(--bg-subtle);
+      color: var(--text-primary);
+    }
+
+    .tab-btn.active {
+      background: var(--brand-soft);
+      color: var(--brand);
+    }
+
+    .admin-tab-btn.active {
+      background: var(--admin-bg);
+      color: #ffffff;
+    }
+
+    /* =========================================================================
+       3. COMMON COMPONENTS (Cards, Badges, Buttons, Inputs, Tables)
+       ========================================================================= */
+    .card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-sm);
+      overflow: hidden;
+    }
+
+    .card-pad {
+      padding: 18px;
+    }
+
+    .card-header {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .card-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .card-desc {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    /* Badges */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 9px;
+      border-radius: 9999px;
+      font-size: 11.5px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .badge-brand { background: var(--brand-soft); color: var(--brand); border: 1px solid var(--brand-border); }
+    .badge-up { background: var(--up-bg); color: var(--up-text); border: 1px solid var(--up-border); }
+    .badge-down { background: var(--down-bg); color: var(--down-text); border: 1px solid var(--down-border); }
+    .badge-flat { background: var(--bg-muted); color: var(--text-secondary); border: 1px solid var(--border); }
+    .badge-warn { background: var(--warn-bg); color: var(--warn-text); border: 1px solid var(--warn-border); }
+    .badge-admin { background: #1e293b; color: #38bdf8; border: 1px solid #334155; }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 9px 14px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      transition: background 0.15s ease, transform 0.1s ease, border-color 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .btn:active { transform: scale(0.98); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
+
+    .btn-primary { background: var(--brand); color: #fff; }
+    .btn-primary:hover:not(:disabled) { background: var(--brand-hover); }
+
+    .btn-dark { background: #0f172a; color: #fff; }
+    .btn-dark:hover:not(:disabled) { background: #1e293b; }
+
+    .btn-outline { background: #fff; color: var(--text-primary); border: 1px solid var(--border-strong); }
+    .btn-outline:hover:not(:disabled) { background: var(--bg-subtle); }
+
+    .btn-soft { background: var(--bg-muted); color: var(--text-primary); border: 1px solid var(--border); }
+    .btn-soft:hover:not(:disabled) { background: #e2e8f0; }
+
+    .btn-danger { background: var(--down-text); color: #fff; }
+    .btn-danger:hover:not(:disabled) { background: #be123c; }
+
+    .btn-danger-soft { background: var(--down-bg); color: var(--down-text); border: 1px solid var(--down-border); }
+    .btn-danger-soft:hover:not(:disabled) { background: #ffe4e6; }
+
+    .btn-admin-exit { background: #334155; color: #f8fafc; border: 1px solid #475569; }
+    .btn-admin-exit:hover { background: #475569; }
+
+    .btn-sm { padding: 6px 10px; font-size: 12px; border-radius: 8px; }
+    .btn-lg { padding: 12px 18px; font-size: 14px; width: 100%; }
+
+    /* Form Controls */
+    .form-label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      margin-bottom: 5px;
+    }
+
+    .input, .select {
+      width: 100%;
+      padding: 9px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border-strong);
+      background: #fff;
+      font-size: 13.5px;
+      color: var(--text-primary);
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .input:focus, .select:focus {
+      outline: none;
+      border-color: var(--brand);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
+    }
+
+    /* Tables */
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      text-align: left;
+    }
+
+    th {
+      background: var(--bg-subtle);
+      color: var(--text-muted);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    td {
+      padding: 10px 12px;
+      border-bottom: 1px solid #f1f5f9;
+      vertical-align: middle;
+    }
+
+    tr:last-child td { border-bottom: none; }
+    tbody tr:hover { background: #fafcff; }
+    .text-right { text-align: right; }
+    .text-center { text-align: center; }
+
+    /* =========================================================================
+       4. DASHBOARD SPECIFIC (1-PAGE COMPACT LAYOUT)
+       ========================================================================= */
+    .dash-date-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+
+    .date-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--bg-surface);
+      border: 1px solid var(--brand-border);
+      color: var(--brand);
+      padding: 6px 14px;
+      border-radius: 9999px;
+      font-size: 12.5px;
+      font-weight: 700;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .kpi-grid-4 {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .kpi-grid-5 {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .kpi-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 15px 16px;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .kpi-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .kpi-value {
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+    }
+
+    .kpi-sub {
+      font-size: 12px;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .dash-main-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+      gap: 14px;
+      align-items: start;
+    }
+
+    /* Side-by-side Comparison Bar Chart */
+    .chart-legend {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .legend-dot {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 3px;
+      margin-right: 4px;
+    }
+
+    .bar-chart-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .bar-group-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12.5px;
+      font-weight: 700;
+      margin-bottom: 5px;
+    }
+
+    .bar-row {
+      display: grid;
+      grid-template-columns: 54px 1fr 82px;
+      align-items: center;
+      gap: 8px;
+      font-size: 11.5px;
+      margin-bottom: 4px;
+    }
+
+    .bar-track {
+      height: 10px;
+      background: var(--bg-muted);
+      border-radius: 9999px;
+      overflow: hidden;
+    }
+
+    .bar-fill-today {
+      height: 100%;
+      background: linear-gradient(90deg, #2563eb, #3b82f6);
+      border-radius: 9999px;
+      transition: width 0.35s ease;
+    }
+
+    .bar-fill-last {
+      height: 100%;
+      background: #94a3b8;
+      border-radius: 9999px;
+      transition: width 0.35s ease;
+    }
+
+    /* Top 5 & Activity Log */
+    .top5-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .top5-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 9px 12px;
+      border-radius: 10px;
+      background: var(--bg-subtle);
+      border: 1px solid #eef2f7;
+    }
+
+    .rank-num {
+      width: 24px;
+      height: 24px;
+      border-radius: 7px;
+      background: var(--brand-soft);
+      color: var(--brand);
+      font-size: 12px;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .rank-num.top1 { background: #fef3c7; color: #b45309; }
+
+    .log-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-top: 10px;
+    }
+
+    .log-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 10px;
+      border-radius: 8px;
+      background: var(--bg-subtle);
+      font-size: 12px;
+      border-left: 3px solid var(--brand);
+    }
+
+    .log-item.refund {
+      border-left-color: var(--down-text);
+    }
+
+    /* =========================================================================
+       5. POS & GRID HELPERS
+       ========================================================================= */
+    .pos-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+      gap: 16px;
+      align-items: start;
+    }
+
+    .pill-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .pill-btn {
+      padding: 6px 12px;
+      border-radius: 9999px;
+      font-size: 12px;
+      font-weight: 600;
+      background: var(--bg-muted);
+      color: var(--text-secondary);
+      border: 1px solid transparent;
+    }
+
+    .pill-btn.active {
+      background: var(--brand);
+      color: #fff;
+    }
+
+    .pos-product-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      padding: 14px;
+      max-height: 510px;
+      overflow-y: auto;
+    }
+
+    .pos-card {
+      text-align: left;
+      padding: 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: #fff;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+    }
+
+    .pos-card:hover {
+      border-color: var(--brand);
+      background: #fafcff;
+    }
+
+    .pos-card.selected {
+      border-color: var(--brand);
+      background: var(--brand-soft);
+      box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15);
+    }
+
+    .mode-switch {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      background: var(--bg-muted);
+      padding: 4px;
+      border-radius: 10px;
+    }
+
+    .mode-switch-btn {
+      padding: 8px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-secondary);
+    }
+
+    .mode-switch-btn.active-sell {
+      background: var(--brand);
+      color: #fff;
+    }
+
+    .mode-switch-btn.active-refund {
+      background: var(--down-text);
+      color: #fff;
+    }
+
+    .qty-stepper {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .qty-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      border: 1px solid var(--border-strong);
+      background: #fff;
+      font-size: 18px;
+      font-weight: 700;
+    }
+
+    .qty-btn:hover { background: var(--bg-subtle); }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .grid-4 {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .code-viewer {
+      background: #0f172a;
+      color: #e2e8f0;
+      padding: 16px;
+      border-radius: 12px;
+      font-size: 12.5px;
+      line-height: 1.55;
+      overflow-x: auto;
+      max-height: 460px;
+      white-space: pre;
+    }
+
+    /* =========================================================================
+       6. MODALS & TOASTS
+       ========================================================================= */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      background: rgba(15, 23, 42, 0.55);
+      backdrop-filter: blur(3px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal-box {
+      width: 100%;
+      max-width: 440px;
+      background: #fff;
+      border-radius: 18px;
+      box-shadow: var(--shadow-lg);
+      overflow: hidden;
+      animation: popIn 0.18s ease-out;
+    }
+
+    @keyframes popIn {
+      from { opacity: 0; transform: scale(0.96) translateY(6px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-7px); }
+      40% { transform: translateX(7px); }
+      60% { transform: translateX(-5px); }
+      80% { transform: translateX(5px); }
+    }
+
+    .shake { animation: shake 0.32s ease; }
+
+    .toast-container {
+      position: fixed;
+      right: 18px;
+      bottom: 18px;
+      z-index: 80;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-width: 360px;
+    }
+
+    .toast {
+      background: #0f172a;
+      color: #fff;
+      padding: 12px 15px;
+      border-radius: 12px;
+      font-size: 13px;
+      font-weight: 600;
+      box-shadow: var(--shadow-lg);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      animation: popIn 0.2s ease-out;
+    }
+
+    .toast.success { background: #065f46; }
+    .toast.error { background: #be123c; }
+    .toast.warn { background: #b45309; }
+
+    /* =========================================================================
+       7. RESPONSIVE BREAKPOINTS
+       ========================================================================= */
+    @media (max-width: 1024px) {
+      .kpi-grid-4, .kpi-grid-5 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .dash-main-grid, .pos-grid, .grid-2 { grid-template-columns: 1fr; }
+      .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    @media (max-width: 640px) {
+      .kpi-grid-4, .kpi-grid-5, .pos-product-grid, .grid-4 { grid-template-columns: 1fr; }
+      .kpi-value { font-size: 20px; }
+      .bar-row { grid-template-columns: 48px 1fr 74px; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- =========================================================================
+       VIEW 1: 일반 모드 (매장 직원용 POS)
+       * 매출 비교 대시보드(기본) / POS 판매·환불 / 전체 재고 조회 / 인기순위
+       * 입고 원가, 순이익, 자동발주, 상품 등록·수정·삭제, 서버 설정, 코드 보기 완전 차단
+       ========================================================================= -->
+  <div id="staffView" class="app-shell">
+    <header class="topbar">
+      <div class="container topbar-inner">
+        <div class="brand-group">
+          <div class="brand-icon">POS</div>
+          <div>
+            <div class="brand-title-row">
+              <span class="brand-title">스마트 매장 POS</span>
+              <span class="badge badge-brand">매장 직원용</span>
+            </div>
+            <div class="brand-sub">
+              운영 상품 <strong id="staffHdrCount" class="tabular">30</strong>종 ·
+              <span id="staffHdrReorder" class="tabular">재고 재주문 필요 0종</span>
+            </div>
+          </div>
+        </div>
+
+        <button id="btnOpenAdminAuth" type="button" class="btn btn-soft">
+          <span>🔒</span>
+          <span>관리자 모드</span>
+        </button>
+      </div>
+    </header>
+
+    <main class="main-content">
+      <div class="container">
+        <!-- Staff Tabs -->
+        <nav class="tab-bar" aria-label="직원용 메뉴">
+          <button type="button" class="tab-btn active" data-staff-tab="dashboard">1. 매출 비교 대시보드</button>
+          <button type="button" class="tab-btn" data-staff-tab="pos">2. POS 판매 및 환불</button>
+          <button type="button" class="tab-btn" data-staff-tab="inventory">3. 전체 재고 조회 및 검색</button>
+          <button type="button" class="tab-btn" data-staff-tab="ranking">4. 인기순위 조회</button>
+        </nav>
+
+        <!-- ==================== STAFF TAB 1: 1페이지 매출 비교 대시보드 ==================== -->
+        <section id="staff-tab-dashboard" class="staff-panel">
+          <!-- Date Comparison Badge -->
+          <div class="dash-date-bar">
+            <div id="dashDateBadge" class="date-pill">
+              📅 오늘(--/-- -) vs 저번주 당일(--/-- -)
+            </div>
+            <div style="font-size: 12px; color: var(--text-muted);">
+              POS 판매 및 환불 처리 시 모든 지표와 변화률이 실시간 자동 반영됩니다.
+            </div>
+          </div>
+
+          <!-- Top 4 KPI Cards -->
+          <div class="kpi-grid-4">
+            <div class="kpi-card">
+              <div class="kpi-label">
+                <span>오늘 하루 매출액</span>
+                <span class="badge badge-brand">LIVE</span>
+              </div>
+              <div id="kpiTodaySales" class="kpi-value tabular">0원</div>
+              <div class="kpi-sub">
+                당일 총 판매 <strong id="kpiTodayQty" class="tabular">0개</strong>
+              </div>
+            </div>
+
+            <div class="kpi-card">
+              <div class="kpi-label">
+                <span>저번주 당일 매출액</span>
+                <span class="badge badge-flat">전주 동일 요일</span>
+              </div>
+              <div id="kpiLastWeekSales" class="kpi-value tabular">0원</div>
+              <div id="kpiLastWeekDesc" class="kpi-sub">전주 동일 요일 기준</div>
+            </div>
+
+            <div class="kpi-card">
+              <div class="kpi-label">
+                <span>전주 대비 변화률 &amp; 증감액</span>
+                <span id="kpiChangeBadge" class="badge badge-flat">— 0.0%</span>
+              </div>
+              <div id="kpiDiffAmount" class="kpi-value tabular">0원</div>
+              <div class="kpi-sub">저번주 당일 매출 대비 증감</div>
+            </div>
+
+            <div class="kpi-card">
+              <div class="kpi-label">
+                <span>재고 재주문 필요 품목</span>
+                <span id="kpiReorderBadge" class="badge badge-down">0종</span>
+              </div>
+              <div id="kpiReorderCount" class="kpi-value tabular">0종</div>
+              <div class="kpi-sub">
+                전체 등록 상품 <strong id="kpiTotalItems" class="tabular">30종</strong> 중 기준 미만
+              </div>
+            </div>
+          </div>
+
+          <!-- Middle 2-Column Grid -->
+          <div class="dash-main-grid">
+            <!-- Left Panel: Category Comparison Chart + Summary Table -->
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <div class="card-title">카테고리별 오늘 vs 저번주 당일 매출 비교 &amp; 변화률</div>
+                  <div class="card-desc">4대 카테고리 매출 추이와 전주 대비 증감률 한눈에 보기</div>
+                </div>
+                <div class="chart-legend">
+                  <span><i class="legend-dot" style="background:#2563eb;"></i>오늘 매출</span>
+                  <span><i class="legend-dot" style="background:#94a3b8;"></i>저번주 당일</span>
+                </div>
+              </div>
+              <div class="card-pad">
+                <div id="dashCategoryBars" class="bar-chart-list"></div>
+
+                <div class="table-wrap" style="border: 1px solid var(--border); border-radius: 10px;">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>카테고리</th>
+                        <th class="text-right">오늘 매출</th>
+                        <th class="text-right">저번주 당일</th>
+                        <th class="text-right">증감액</th>
+                        <th class="text-center">변화률</th>
+                        <th class="text-right">오늘 비중</th>
+                      </tr>
+                    </thead>
+                    <tbody id="dashCategoryTableBody"></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+
+            <!-- Right Panel: Today Top 5 + Recent Logs -->
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <div class="card-title">오늘 최다 판매 TOP 5 &amp; 실시간 판매 요약</div>
+                  <div class="card-desc">당일 판매액 기준 상위 상품 및 최근 거래 내역</div>
+                </div>
+                <button type="button" id="btnQuickGoPos" class="btn btn-primary btn-sm">POS 판매로 이동 →</button>
+              </div>
+              <div class="card-pad">
+                <div id="dashTop5List" class="top5-list"></div>
+
+                <div style="margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border);">
+                  <div style="display:flex; justify-content:space-between; align-items:center;">
+                    <span style="font-size:12.5px; font-weight:700; color:var(--text-secondary);">최근 판매/환불 활동 로그 (최대 5건)</span>
+                  </div>
+                  <div id="dashRecentLogs" class="log-list"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== STAFF TAB 2: POS 판매 및 환불 ==================== -->
+        <section id="staff-tab-pos" class="staff-panel hidden">
+          <div class="pos-grid">
+            <!-- Left: Product Picker -->
+            <div class="card">
+              <div class="card-pad" style="border-bottom:1px solid var(--border); display:flex; flex-direction:column; gap:10px;">
+                <input id="posSearchInput" type="text" class="input" placeholder="상품명 또는 품번(ID)으로 빠른 검색..." />
+                <div id="posCategoryPills" class="pill-row"></div>
+              </div>
+              <div id="posProductGrid" class="pos-product-grid"></div>
+            </div>
+
+            <!-- Right: Sell / Refund Checkout Panel -->
+            <div class="card card-pad" style="display:flex; flex-direction:column; gap:14px;">
+              <div>
+                <div class="card-title">POS 판매 출고 및 환불 처리</div>
+                <div class="card-desc">좌측 상품을 선택하거나 품번을 입력한 뒤 판매 또는 환불을 실행하세요.</div>
+              </div>
+
+              <!-- Sell / Refund Mode Switch -->
+              <div class="mode-switch">
+                <button type="button" id="btnPosModeSell" class="mode-switch-btn active-sell">판매 출고</button>
+                <button type="button" id="btnPosModeRefund" class="mode-switch-btn">판매 취소 / 환불</button>
+              </div>
+
+              <form id="posActionForm" style="display:flex; flex-direction:column; gap:12px;" novalidate>
+                <div>
+                  <label class="form-label" for="posDirectId">상품 품번 (ID)</label>
+                  <div style="display:flex; gap:8px;">
+                    <input id="posDirectId" type="number" min="1" class="input mono" placeholder="예: 1001" />
+                    <button type="button" id="btnPosFindId" class="btn btn-soft">선택</button>
+                  </div>
+                </div>
+
+                <!-- Selected Product Box -->
+                <div style="background:var(--bg-subtle); border:1px solid var(--border); border-radius:12px; padding:12px;">
+                  <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
+                    <div>
+                      <div id="posSelName" style="font-size:14.5px; font-weight:800;">상품을 선택해 주세요</div>
+                      <div id="posSelMeta" style="font-size:12px; color:var(--text-muted); margin-top:2px;">-</div>
+                    </div>
+                    <span id="posSelBadge" class="badge badge-flat hidden">상태</span>
+                  </div>
+                  <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; margin-top:10px; padding-top:10px; border-top:1px solid var(--border); font-size:12px;">
+                    <div>
+                      <div style="color:var(--text-muted);">판매 단가</div>
+                      <strong id="posSelPrice" class="tabular" style="font-size:13.5px;">-</strong>
+                    </div>
+                    <div>
+                      <div style="color:var(--text-muted);">현재고 / 재주문 기준</div>
+                      <strong id="posSelStock" class="tabular" style="font-size:13.5px;">-</strong>
+                    </div>
+                    <div>
+                      <div style="color:var(--text-muted);">오늘 / 누적 판매</div>
+                      <strong id="posSelSold" class="tabular" style="font-size:13.5px;">-</strong>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Quantity -->
+                <div>
+                  <label class="form-label" for="posQty">처리 수량</label>
+                  <div class="qty-stepper">
+                    <button type="button" id="btnPosMinus" class="qty-btn">−</button>
+                    <input id="posQty" type="number" min="1" value="1" class="input text-center tabular" style="font-weight:800; font-size:15px;" />
+                    <button type="button" id="btnPosPlus" class="qty-btn">+</button>
+                  </div>
+                </div>
+
+                <!-- Total Box -->
+                <div id="posTotalBox" style="background:var(--brand-soft); border:1px solid var(--brand-border); border-radius:12px; padding:14px; display:flex; justify-content:space-between; align-items:center;">
+                  <span id="posTotalLabel" style="font-size:13px; font-weight:700; color:var(--brand);">결제 예정 금액</span>
+                  <strong id="posTotalAmount" class="tabular" style="font-size:21px; color:var(--brand);">0원</strong>
+                </div>
+
+                <button type="submit" id="btnPosSubmit" class="btn btn-primary btn-lg">판매 및 출고 완료</button>
+              </form>
+
+              <!-- Immediate Reorder Alert -->
+              <div id="posReorderAlert" class="hidden" style="background:var(--down-bg); border:1px solid var(--down-border); border-radius:12px; padding:12px; font-size:12.5px; color:var(--down-text);">
+                <strong>⚠ [재고 재주문 경보]</strong>
+                <div id="posReorderAlertMsg" style="margin-top:4px;"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== STAFF TAB 3: 전체 재고 조회 및 검색 ==================== -->
+        <section id="staff-tab-inventory" class="staff-panel hidden">
+          <div class="card">
+            <div class="card-pad" style="border-bottom:1px solid var(--border); display:flex; flex-direction:column; gap:10px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+                <input id="staffInvSearch" type="text" class="input" style="max-width:360px;" placeholder="상품명 키워드 검색 (부분 일치 strstr 방식)..." />
+                <div style="font-size:12.5px; color:var(--text-muted);">
+                  검색 결과 <strong id="staffInvCount" class="tabular" style="color:var(--text-primary);">0</strong>종 (입고 원가 및 순이익 비노출)
+                </div>
+              </div>
+              <div id="staffInvCatPills" class="pill-row"></div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>품번</th>
+                    <th>상품명</th>
+                    <th>카테고리</th>
+                    <th class="text-right">판매가</th>
+                    <th class="text-right">현재고</th>
+                    <th class="text-right">재고 재주문 기준</th>
+                    <th class="text-right">오늘 판매</th>
+                    <th class="text-right">누적 판매</th>
+                    <th class="text-center">상태</th>
+                  </tr>
+                </thead>
+                <tbody id="staffInvTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== STAFF TAB 4: 인기순위 조회 (버블 정렬) ==================== -->
+        <section id="staff-tab-ranking" class="staff-panel hidden">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">전체 상품 인기순위 조회 (누적 판매량 기준)</div>
+                <div class="card-desc">원본 배열 순서를 보존한 채 복사본 배열에 버블 정렬(Bubble Sort)을 적용해 내림차순 정렬합니다.</div>
+              </div>
+              <span class="badge badge-brand mono">sort_by_sales() · Bubble Sort</span>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th class="text-center">순위</th>
+                    <th>품번</th>
+                    <th>상품명</th>
+                    <th>카테고리</th>
+                    <th class="text-right">판매가</th>
+                    <th class="text-right">누적 판매량</th>
+                    <th class="text-right">누적 매출액</th>
+                    <th class="text-right">현재고</th>
+                  </tr>
+                </thead>
+                <tbody id="staffRankTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <!-- =========================================================================
+       VIEW 2: 관리자 모드 전용 페이지 (비밀번호 인증 후 진입)
+       ========================================================================= -->
+  <div id="adminView" class="app-shell hidden">
+    <header class="topbar topbar-admin">
+      <div class="container topbar-inner">
+        <div class="brand-group">
+          <div class="brand-icon">ADM</div>
+          <div>
+            <div class="brand-title-row">
+              <span class="brand-title">스마트 매장 관리자 제어센터</span>
+              <span class="badge badge-admin">관리자 전용</span>
+              <span id="adminEngineBadge" class="badge badge-up">1번: 브라우저 단독 JS</span>
+            </div>
+            <div class="brand-sub">재고 재주문 발주 · 상품 CRUD · 심화 재무 정산 · 엔진 및 C 소스코드 관리</div>
+          </div>
+        </div>
+
+        <button id="btnAdminExitLock" type="button" class="btn btn-admin-exit">
+          <span>🔒</span>
+          <span>일반 모드로 잠금·나가기</span>
+        </button>
+      </div>
+    </header>
+
+    <main class="main-content">
+      <div class="container">
+        <!-- Admin Tabs (5 Tabs) -->
+        <nav class="tab-bar" aria-label="관리자 전용 메뉴">
+          <button type="button" class="tab-btn admin-tab-btn active" data-admin-tab="reorder">
+            1. 재고 재주문 경보 &amp; 자동발주
+            <span id="adminReorderTabBadge" class="badge badge-down">0</span>
+          </button>
+          <button type="button" class="tab-btn admin-tab-btn" data-admin-tab="crud">2. 상품 등록·입고·수정·삭제</button>
+          <button type="button" class="tab-btn admin-tab-btn" data-admin-tab="finance">3. 심화 재무 정산 &amp; 전주 기준 관리</button>
+          <button type="button" class="tab-btn admin-tab-btn" data-admin-tab="system">4. 시스템 설정 &amp; 데이터 관리</button>
+          <button type="button" class="tab-btn admin-tab-btn" data-admin-tab="code">5. 원본 C 코드 &amp; 로컬 서버 다운로드</button>
+        </nav>
+
+        <!-- ==================== ADMIN TAB 1: 재고 재주문 경보 & 일괄 자동발주 ==================== -->
+        <section id="admin-tab-reorder" class="admin-panel">
+          <div class="card card-pad" style="margin-bottom:14px; display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;">
+            <div>
+              <div class="card-title">재고 재주문 경보·자동발주 시스템</div>
+              <div class="card-desc">
+                현재고가 재고 재주문 기준 미만인 품목을 탐지하여 기준의 2배수 수량으로 원클릭 일괄 발주합니다.
+              </div>
+            </div>
+            <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
+              <div style="text-align:right; font-size:12.5px;">
+                <div style="color:var(--text-muted);">일괄 자동발주 예상 매입 원가</div>
+                <strong id="admAutoOrderCost" class="tabular" style="font-size:16px; color:var(--brand);">0원</strong>
+              </div>
+              <button type="button" id="btnAdminBatchReorder" class="btn btn-primary">
+                기준의 2배수 일괄 자동발주
+              </button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div id="admReorderEmpty" class="hidden card-pad text-center" style="padding:40px 16px;">
+              <div style="font-size:15px; font-weight:700; color:var(--up-text);">✓ 모든 상품이 재고 재주문 기준 이상입니다.</div>
+              <div style="font-size:12.5px; color:var(--text-muted); margin-top:4px;">현재 재고 재주문이 필요한 품목이 없습니다.</div>
+            </div>
+            <div id="admReorderTableWrap" class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>품번</th>
+                    <th>상품명</th>
+                    <th>카테고리</th>
+                    <th class="text-right">입고 원가</th>
+                    <th class="text-right">현재고</th>
+                    <th class="text-right">재고 재주문 기준</th>
+                    <th class="text-right">부족 수량</th>
+                    <th class="text-right">자동발주(×2) 수량</th>
+                    <th class="text-right">예상 매입액</th>
+                    <th class="text-center">개별 발주</th>
+                  </tr>
+                </thead>
+                <tbody id="admReorderTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== ADMIN TAB 2: 상품 등록·입고·수정·삭제 ==================== -->
+        <section id="admin-tab-crud" class="admin-panel hidden">
+          <div class="card card-pad" style="margin-bottom:14px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; flex-wrap:wrap; gap:8px;">
+              <div>
+                <div class="card-title">신규 상품 등록 / 기존 품번 추가 입고</div>
+                <div class="card-desc">이미 존재하는 품번을 입력하고 '추가 입고'를 누르거나, 새 품번으로 신규 상품을 등록하세요.</div>
+              </div>
+              <span id="admCapBadge" class="badge badge-flat tabular">0 / 100종</span>
+            </div>
+
+            <form id="adminAddForm" class="grid-4" novalidate>
+              <div>
+                <label class="form-label" for="admId">품번 (ID)</label>
+                <input id="admId" type="number" min="1" class="input mono" placeholder="예: 5001" required />
+              </div>
+              <div>
+                <label class="form-label" for="admName">상품명 (공백 가능)</label>
+                <input id="admName" type="text" maxlength="49" class="input" placeholder="예: 딸기 우유 240ml" required />
+              </div>
+              <div>
+                <label class="form-label" for="admCat">카테고리</label>
+                <select id="admCat" class="select">
+                  <option value="0">0: 음료</option>
+                  <option value="1">1: 스낵</option>
+                  <option value="2">2: 생활용품</option>
+                  <option value="3">3: 신선식품</option>
+                </select>
+              </div>
+              <div>
+                <label class="form-label" for="admCost">입고 원가 (원)</label>
+                <input id="admCost" type="number" min="0" class="input tabular" placeholder="900" required />
+              </div>
+              <div>
+                <label class="form-label" for="admSell">판매 단가 (원가 이상)</label>
+                <input id="admSell" type="number" min="0" class="input tabular" placeholder="1800" required />
+              </div>
+              <div>
+                <label class="form-label" for="admStock">초기/추가 입고 수량</label>
+                <input id="admStock" type="number" min="0" class="input tabular" placeholder="20" required />
+              </div>
+              <div>
+                <label class="form-label" for="admReorderPt">재고 재주문 기준</label>
+                <input id="admReorderPt" type="number" min="0" class="input tabular" placeholder="10" required />
+              </div>
+              <div style="display:flex; align-items:flex-end;">
+                <button type="submit" class="btn btn-primary" style="width:100%; height:40px;">등록 / 추가 입고</button>
+              </div>
+            </form>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div style="display:flex; gap:8px; flex-wrap:wrap; flex:1;">
+                <input id="admCrudSearch" type="text" class="input" style="max-width:280px;" placeholder="품번 또는 상품명 검색..." />
+                <select id="admCrudCat" class="select" style="max-width:160px;">
+                  <option value="all">전체 카테고리</option>
+                  <option value="0">0: 음료</option>
+                  <option value="1">1: 스낵</option>
+                  <option value="2">2: 생활용품</option>
+                  <option value="3">3: 신선식품</option>
+                </select>
+              </div>
+              <span id="admCrudCount" style="font-size:12.5px; color:var(--text-muted);" class="tabular">총 0종</span>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>품번</th>
+                    <th>상품명</th>
+                    <th>카테고리</th>
+                    <th class="text-right">원가</th>
+                    <th class="text-right">판매가</th>
+                    <th class="text-right">현재고</th>
+                    <th class="text-right">재주문 기준</th>
+                    <th class="text-center">상태</th>
+                    <th class="text-center">관리</th>
+                  </tr>
+                </thead>
+                <tbody id="admCrudTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== ADMIN TAB 3: 심화 재무 정산 & 전주 기준 관리 ==================== -->
+        <section id="admin-tab-finance" class="admin-panel hidden">
+          <div class="kpi-grid-5">
+            <div class="kpi-card">
+              <div class="kpi-label">누적 총 매출액</div>
+              <div id="finRevenue" class="kpi-value tabular">0원</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">누적 총 매출원가</div>
+              <div id="finCost" class="kpi-value tabular">0원</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">누적 순이익</div>
+              <div id="finProfit" class="kpi-value tabular" style="color:var(--up-text);">0원</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">순이익률 (%)</div>
+              <div id="finMargin" class="kpi-value tabular" style="color:var(--up-text);">0.00%</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">보유 재고 자산가치</div>
+              <div id="finAsset" class="kpi-value tabular" style="color:var(--brand);">0원</div>
+            </div>
+          </div>
+
+          <div class="card card-pad">
+            <div style="margin-bottom:14px;">
+              <div class="card-title">카테고리별 저번주 당일 매출액 기준 관리 (변화률 시뮬레이션)</div>
+              <div class="card-desc">전주 동일 요일 기준 매출액을 수정하면 일반 모드 대시보드의 전주 대비 변화률(%)과 증감액이 즉시 재계산됩니다.</div>
+            </div>
+            <form id="adminLastWeekForm" class="grid-4" novalidate>
+              <div>
+                <label class="form-label" for="lwCat0">0: 음료 저번주 당일 매출 (원)</label>
+                <input id="lwCat0" type="number" min="0" class="input tabular" required />
+              </div>
+              <div>
+                <label class="form-label" for="lwCat1">1: 스낵 저번주 당일 매출 (원)</label>
+                <input id="lwCat1" type="number" min="0" class="input tabular" required />
+              </div>
+              <div>
+                <label class="form-label" for="lwCat2">2: 생활용품 저번주 당일 매출 (원)</label>
+                <input id="lwCat2" type="number" min="0" class="input tabular" required />
+              </div>
+              <div>
+                <label class="form-label" for="lwCat3">3: 신선식품 저번주 당일 매출 (원)</label>
+                <input id="lwCat3" type="number" min="0" class="input tabular" required />
+              </div>
+              <div style="grid-column: 1 / -1; display:flex; justify-content:flex-end;">
+                <button type="submit" class="btn btn-primary">저번주 기준 매출액 저장 및 반영</button>
+              </div>
+            </form>
+          </div>
+        </section>
+
+        <!-- ==================== ADMIN TAB 4: 시스템 설정 & 데이터 관리 ==================== -->
+        <section id="admin-tab-system" class="admin-panel hidden">
+          <div class="grid-2">
+            <!-- Engine Switch -->
+            <div class="card card-pad" style="display:flex; flex-direction:column; gap:12px;">
+              <div>
+                <div class="card-title">실행 엔진 전환 (1번 단독 / 2번 로컬 C 서버)</div>
+                <div class="card-desc">브라우저 단독 JS 엔진과 로컬 C 서버(localhost:8000) 모드를 전환합니다.</div>
+              </div>
+              <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+                <button type="button" id="btnModeBrowser" class="btn btn-primary">1번: 브라우저 단독 JS</button>
+                <button type="button" id="btnModeServer" class="btn btn-outline">2번: 로컬 C 서버</button>
+              </div>
+              <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <button type="button" id="btnPingServer" class="btn btn-soft btn-sm">로컬 C 서버 연결 테스트</button>
+                <span id="serverStatusText" style="font-size:12px; color:var(--text-muted); align-self:center;">현재: 브라우저 localStorage 자동저장</span>
+              </div>
+            </div>
+
+            <!-- C Program Data File Export/Import & Reset -->
+            <div class="card card-pad" style="display:flex; flex-direction:column; gap:12px;">
+              <div>
+                <div class="card-title">데이터 파일(store_data.txt) 호환 및 초기화</div>
+                <div class="card-desc">C 프로그램과 동일한 파이프(|) 형식 텍스트 파일을 내보내거나 불러옵니다.</div>
+              </div>
+              <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <button type="button" id="btnExportTxt" class="btn btn-dark btn-sm">store_data.txt 내보내기</button>
+                <label class="btn btn-outline btn-sm" style="cursor:pointer;">
+                  store_data.txt 불러오기
+                  <input id="fileImportTxt" type="file" accept=".txt" class="hidden" />
+                </label>
+                <button type="button" id="btnResetSample30" class="btn btn-danger-soft btn-sm">초기 30종 데이터 리셋</button>
+              </div>
+            </div>
+
+            <!-- Admin Password Change -->
+            <div class="card card-pad" style="grid-column: 1 / -1;">
+              <div style="margin-bottom:10px;">
+                <div class="card-title">관리자 비밀번호 변경</div>
+                <div class="card-desc">변경된 비밀번호는 localStorage에 안전하게 저장됩니다. (초기 기본값: 1234)</div>
+              </div>
+              <form id="adminPwChangeForm" style="display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end;" novalidate>
+                <div style="flex:1; min-width:180px;">
+                  <label class="form-label" for="pwCurrent">현재 비밀번호</label>
+                  <input id="pwCurrent" type="password" class="input" required />
+                </div>
+                <div style="flex:1; min-width:180px;">
+                  <label class="form-label" for="pwNew">새 비밀번호 (4자 이상)</label>
+                  <input id="pwNew" type="password" class="input" required />
+                </div>
+                <button type="submit" class="btn btn-dark">비밀번호 변경</button>
+              </form>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== ADMIN TAB 5: 원본 C 코드 & 로컬 서버 다운로드 ==================== -->
+        <section id="admin-tab-code" class="admin-panel hidden">
+          <div class="card card-pad" style="display:flex; flex-direction:column; gap:12px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+              <div>
+                <div class="card-title">원본 C 소스코드 열람 &amp; 로컬 C 서버 파일 다운로드</div>
+                <div class="card-desc">재고 재주문 용어와 30종 구조에 맞춘 func.h / main.c / func.c 및 2번 모드용 서버 파일입니다.</div>
+              </div>
+              <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                <button type="button" id="btnCopyCode" class="btn btn-soft btn-sm">현재 코드 복사</button>
+                <button type="button" id="btnDlStoreCli" class="btn btn-primary btn-sm">store_cli.c 다운로드</button>
+                <button type="button" id="btnDlServerPy" class="btn btn-dark btn-sm">server.py 다운로드</button>
+              </div>
+            </div>
+
+            <div class="pill-row">
+              <button type="button" class="pill-btn active" data-code-tab="func_h">func.h</button>
+              <button type="button" class="pill-btn" data-code-tab="main_c">main.c</button>
+              <button type="button" class="pill-btn" data-code-tab="func_c">func.c</button>
+            </div>
+
+            <pre id="codeViewerBox" class="code-viewer mono"></pre>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <!-- =========================================================================
+       MODALS (관리자 인증 / 상품 수정 / 확인 모달 - alert/confirm 미사용)
+       ========================================================================= -->
+  <!-- 1. Admin Auth Modal -->
+  <div id="adminAuthModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div id="adminAuthBox" class="modal-box">
+      <div class="card-header">
+        <div class="card-title">🔒 관리자 모드 인증</div>
+        <button type="button" id="btnCloseAuthModal" class="btn btn-sm btn-soft">닫기</button>
+      </div>
+      <form id="adminAuthForm" class="card-pad" style="display:flex; flex-direction:column; gap:12px;" novalidate>
+        <div style="font-size:12.5px; color:var(--text-secondary);">
+          상품 등록·수정·삭제, 원가 확인, 재고 재주문 자동발주 및 원본 C 코드 열람은 관리자 인증이 필요합니다.<br />
+          <span style="color:var(--brand); font-weight:700;">※ 데모 기본 비밀번호: 1234</span>
+        </div>
+        <div>
+          <label class="form-label" for="authPasswordInput">관리자 비밀번호</label>
+          <input id="authPasswordInput" type="password" class="input" placeholder="비밀번호 입력" autocomplete="off" />
+          <div id="authErrorMsg" class="hidden" style="color:var(--down-text); font-size:12px; font-weight:600; margin-top:5px;">
+            비밀번호가 올바르지 않습니다. 다시 입력해 주세요.
+          </div>
+        </div>
+        <button type="submit" class="btn btn-dark btn-lg">관리자 모드 진입</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- 2. Admin Edit Product Modal -->
+  <div id="editProductModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <div class="card-header">
+        <div class="card-title">상품 정보 수정</div>
+        <button type="button" id="btnCloseEditModal" class="btn btn-sm btn-soft">닫기</button>
+      </div>
+      <form id="editProductForm" class="card-pad" style="display:flex; flex-direction:column; gap:10px;" novalidate>
+        <input type="hidden" id="editProdId" />
+        <div>
+          <label class="form-label" for="editProdName">상품명</label>
+          <input id="editProdName" type="text" maxlength="49" class="input" required />
+        </div>
+        <div class="grid-2" style="gap:10px;">
+          <div>
+            <label class="form-label" for="editProdCost">입고 원가 (원)</label>
+            <input id="editProdCost" type="number" min="0" class="input tabular" required />
+          </div>
+          <div>
+            <label class="form-label" for="editProdSell">판매 단가 (원)</label>
+            <input id="editProdSell" type="number" min="0" class="input tabular" required />
+          </div>
+        </div>
+        <div>
+          <label class="form-label" for="editProdReorder">재고 재주문 기준</label>
+          <input id="editProdReorder" type="number" min="0" class="input tabular" required />
+        </div>
+        <button type="submit" class="btn btn-primary btn-lg" style="margin-top:4px;">수정 내용 저장</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- 3. Generic Confirm Modal -->
+  <div id="confirmModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <div class="card-header">
+        <div id="confirmModalTitle" class="card-title">확인</div>
+      </div>
+      <div class="card-pad" style="display:flex; flex-direction:column; gap:14px;">
+        <div id="confirmModalMsg" style="font-size:13.5px; color:var(--text-secondary);"></div>
+        <div style="display:flex; justify-content:flex-end; gap:8px;">
+          <button type="button" id="btnConfirmCancel" class="btn btn-soft">취소</button>
+          <button type="button" id="btnConfirmOk" class="btn btn-primary">확인</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div id="toastContainer" class="toast-container"></div>
+
+  <script>
+    /* =========================================================================
+       1. CONSTANTS, INITIAL 30 SAMPLE PRODUCTS & STATE
+       ========================================================================= */
+    const STORAGE_KEY = 'smart_store_pos_v3_state';
+    const MAX_ITEMS = 100;
+    const CATEGORY_NAMES = ['음료', '스낵', '생활용품', '신선식품'];
+
+    // 30종 초기 샘플 데이터 (7개 품목은 현재고 < 재고 재주문 기준으로 설정)
+    function createInitialProducts() {
+      return [
+        // 0: 음료 8종 (1001~1008)
+        { id: 1001, name: '제주 삼다수 500ml', category: 0, cost_price: 450, sell_price: 1000, stock: 28, reorder_point: 12, sales_count: 85, today_sales_count: 14 },
+        { id: 1002, name: '아메리카노 캔', category: 0, cost_price: 700, sell_price: 1800, stock: 4, reorder_point: 10, sales_count: 72, today_sales_count: 11 }, // 재주문 필요
+        { id: 1003, name: '콜라 355ml', category: 0, cost_price: 750, sell_price: 1600, stock: 22, reorder_point: 10, sales_count: 64, today_sales_count: 8 },
+        { id: 1004, name: '제로 사이다 500ml', category: 0, cost_price: 800, sell_price: 1900, stock: 18, reorder_point: 8, sales_count: 51, today_sales_count: 7 },
+        { id: 1005, name: '오렌지 주스 1L', category: 0, cost_price: 1800, sell_price: 3200, stock: 3, reorder_point: 6, sales_count: 34, today_sales_count: 4 }, // 재주문 필요
+        { id: 1006, name: '이온음료 500ml', category: 0, cost_price: 850, sell_price: 2000, stock: 19, reorder_point: 10, sales_count: 49, today_sales_count: 6 },
+        { id: 1007, name: '초코우유 300ml', category: 0, cost_price: 650, sell_price: 1500, stock: 16, reorder_point: 8, sales_count: 43, today_sales_count: 5 },
+        { id: 1008, name: '에너지 드링크 250ml', category: 0, cost_price: 1000, sell_price: 2300, stock: 15, reorder_point: 8, sales_count: 58, today_sales_count: 6 },
+
+        // 1: 스낵 8종 (2001~2008)
+        { id: 2001, name: '포카칩 오리지널', category: 1, cost_price: 900, sell_price: 1700, stock: 20, reorder_point: 10, sales_count: 68, today_sales_count: 9 },
+        { id: 2002, name: '새우깡', category: 1, cost_price: 750, sell_price: 1500, stock: 24, reorder_point: 10, sales_count: 61, today_sales_count: 7 },
+        { id: 2003, name: '초코파이 12입', category: 1, cost_price: 2600, sell_price: 4500, stock: 3, reorder_point: 6, sales_count: 29, today_sales_count: 3 }, // 재주문 필요
+        { id: 2004, name: '허니버터칩', category: 1, cost_price: 950, sell_price: 1800, stock: 14, reorder_point: 8, sales_count: 45, today_sales_count: 5 },
+        { id: 2005, name: '꼬깔콘 고소한맛', category: 1, cost_price: 800, sell_price: 1600, stock: 17, reorder_point: 8, sales_count: 38, today_sales_count: 4 },
+        { id: 2006, name: '오레오 쿠키', category: 1, cost_price: 900, sell_price: 1900, stock: 4, reorder_point: 8, sales_count: 42, today_sales_count: 5 }, // 재주문 필요
+        { id: 2007, name: '양파링', category: 1, cost_price: 750, sell_price: 1500, stock: 15, reorder_point: 7, sales_count: 31, today_sales_count: 3 },
+        { id: 2008, name: '프링글스 사워크림', category: 1, cost_price: 1800, sell_price: 3500, stock: 12, reorder_point: 6, sales_count: 36, today_sales_count: 4 },
+
+        // 2: 생활용품 7종 (3001~3007)
+        { id: 3001, name: '물티슈 100매', category: 2, cost_price: 800, sell_price: 2000, stock: 3, reorder_point: 8, sales_count: 47, today_sales_count: 5 }, // 재주문 필요
+        { id: 3002, name: '롤휴지 12롤', category: 2, cost_price: 4500, sell_price: 8900, stock: 10, reorder_point: 5, sales_count: 21, today_sales_count: 2 },
+        { id: 3003, name: '주방세제 750ml', category: 2, cost_price: 1900, sell_price: 3800, stock: 11, reorder_point: 5, sales_count: 19, today_sales_count: 2 },
+        { id: 3004, name: '일회용 마스크 20매', category: 2, cost_price: 2200, sell_price: 4900, stock: 14, reorder_point: 6, sales_count: 25, today_sales_count: 2 },
+        { id: 3005, name: '칫솔 4입 세트', category: 2, cost_price: 1700, sell_price: 3900, stock: 2, reorder_point: 5, sales_count: 18, today_sales_count: 1 }, // 재주문 필요
+        { id: 3006, name: '건전지 AA 4입', category: 2, cost_price: 1500, sell_price: 3500, stock: 16, reorder_point: 6, sales_count: 22, today_sales_count: 2 },
+        { id: 3007, name: '지퍼백 중형 30매', category: 2, cost_price: 1300, sell_price: 2900, stock: 13, reorder_point: 6, sales_count: 20, today_sales_count: 2 },
+
+        // 3: 신선식품 7종 (4001~4007)
+        { id: 4001, name: '친환경 우유 1L', category: 3, cost_price: 1800, sell_price: 3200, stock: 14, reorder_point: 8, sales_count: 54, today_sales_count: 7 },
+        { id: 4002, name: '무항생제 계란 10구', category: 3, cost_price: 2600, sell_price: 4500, stock: 11, reorder_point: 6, sales_count: 39, today_sales_count: 5 },
+        { id: 4003, name: '국산 두부 300g', category: 3, cost_price: 1100, sell_price: 2200, stock: 13, reorder_point: 6, sales_count: 33, today_sales_count: 4 },
+        { id: 4004, name: '샐러드 믹스 팩', category: 3, cost_price: 2100, sell_price: 3900, stock: 9, reorder_point: 5, sales_count: 28, today_sales_count: 4 },
+        { id: 4005, name: '닭가슴살 오리지널', category: 3, cost_price: 1500, sell_price: 2900, stock: 15, reorder_point: 7, sales_count: 46, today_sales_count: 6 },
+        { id: 4006, name: '컵과일 모듬', category: 3, cost_price: 1900, sell_price: 3500, stock: 2, reorder_point: 6, sales_count: 37, today_sales_count: 5 }, // 재주문 필요
+        { id: 4007, name: '삼각김밥 참치마요', category: 3, cost_price: 700, sell_price: 1400, stock: 18, reorder_point: 10, sales_count: 91, today_sales_count: 15 }
+      ];
+    }
+
+    // 저번주 당일 카테고리별 기준 매출액 (상승/하락 카테고리 혼합되도록 현실적 세팅)
+    const DEFAULT_LAST_WEEK_SALES = [92000, 88000, 62000, 108000];
+
+    let state = {
+      products: [],
+      lastWeekCategorySales: [...DEFAULT_LAST_WEEK_SALES],
+      adminPassword: '1234',
+      engineMode: 'browser', // 'browser' | 'server'
+      recentLogs: []
+    };
+
+    // UI transient state
+    let ui = {
+      isAdminMode: false,
+      staffTab: 'dashboard',
+      adminTab: 'reorder',
+      posMode: 'sell', // 'sell' | 'refund'
+      posCategory: 'all',
+      posSelectedId: 1001,
+      staffInvCat: 'all',
+      codeTab: 'func_h',
+      confirmCallback: null
+    };
+
+    /* =========================================================================
+       2. STORAGE & HELPERS
+       ========================================================================= */
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed.products) && parsed.products.length > 0) {
+            state = {
+              products: parsed.products,
+              lastWeekCategorySales: Array.isArray(parsed.lastWeekCategorySales) && parsed.lastWeekCategorySales.length === 4
+                ? parsed.lastWeekCategorySales
+                : [...DEFAULT_LAST_WEEK_SALES],
+              adminPassword: parsed.adminPassword || '1234',
+              engineMode: parsed.engineMode === 'server' ? 'server' : 'browser',
+              recentLogs: Array.isArray(parsed.recentLogs) ? parsed.recentLogs : []
+            };
+            return;
+          }
+        }
+      } catch (e) {
+        console.warn('localStorage load fallback:', e);
+      }
+      resetToSample30(false);
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        console.warn('localStorage save error:', e);
+      }
+    }
+
+    function resetToSample30(notify = true) {
+      state.products = createInitialProducts();
+      state.lastWeekCategorySales = [...DEFAULT_LAST_WEEK_SALES];
+      state.recentLogs = [
+        { type: 'sell', time: '방금 전', name: '삼각김밥 참치마요', qty: 2, amount: 2800 },
+        { type: 'sell', time: '5분 전', name: '아메리카노 캔', qty: 1, amount: 1800 },
+        { type: 'sell', time: '12분 전', name: '친환경 우유 1L', qty: 1, amount: 3200 }
+      ];
+      saveState();
+      if (notify) {
+        showToast('초기 샘플 데이터 30종으로 복구되었습니다.', 'success');
+        renderAll();
+      }
+    }
+
+    function formatWon(n) {
+      return Number(n || 0).toLocaleString('ko-KR') + '원';
+    }
+
+    function formatSignedWon(n) {
+      if (n > 0) return '+' + formatWon(n);
+      if (n < 0) return '-' + formatWon(Math.abs(n));
+      return '0원';
+    }
+
+    function getChangeRateInfo(today, lastWeek) {
+      const diff = today - lastWeek;
+      let pct = 0;
+      if (lastWeek > 0) {
+        pct = (diff / lastWeek) * 100;
+      } else if (today > 0) {
+        pct = 100;
+      }
+
+      if (diff > 0) {
+        return { diff, pct, cls: 'badge-up', text: `▲ +${pct.toFixed(1)}%` };
+      } else if (diff < 0) {
+        return { diff, pct, cls: 'badge-down', text: `▼ ${pct.toFixed(1)}%` };
+      }
+      return { diff: 0, pct: 0, cls: 'badge-flat', text: '— 0.0%' };
+    }
+
+    function getNowTimeStr() {
+      const d = new Date();
+      const hh = String(d.getHours()).padStart(2, '0');
+      const mm = String(d.getMinutes()).padStart(2, '0');
+      return `${hh}:${mm}`;
+    }
+
+    function addLog(type, name, qty, amount) {
+      state.recentLogs.unshift({ type, time: getNowTimeStr(), name, qty, amount });
+      if (state.recentLogs.length > 5) state.recentLogs.pop();
+    }
+
+    function showToast(msg, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const el = document.createElement('div');
+      el.className = `toast ${type}`;
+      el.textContent = msg;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => el.remove(), 260);
+      }, 2800);
+    }
+
+    function openConfirm(title, message, onOk) {
+      document.getElementById('confirmModalTitle').textContent = title;
+      document.getElementById('confirmModalMsg').textContent = message;
+      ui.confirmCallback = onOk;
+      document.getElementById('confirmModal').classList.remove('hidden');
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    /* =========================================================================
+       3. DATE BADGE & CORE CALCULATIONS
+       ========================================================================= */
+    function renderDateBadge() {
+      const days = ['일', '월', '화', '수', '목', '금', '토'];
+      const now = new Date();
+      const last = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+      const fmt = (d) => `${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')} ${days[d.getDay()]}`;
+      document.getElementById('dashDateBadge').textContent = `📅 오늘(${fmt(now)}) vs 저번주 당일(${fmt(last)})`;
+      document.getElementById('kpiLastWeekDesc').textContent = `${fmt(last)} 동일 요일 기준`;
+    }
+
+    function calcTodayCategorySales() {
+      const arr = [0, 0, 0, 0];
+      state.products.forEach((p) => {
+        if (p.category >= 0 && p.category < 4) {
+          arr[p.category] += p.today_sales_count * p.sell_price;
+        }
+      });
+      return arr;
+    }
+
+    function getReorderItems() {
+      return state.products.filter((p) => p.stock < p.reorder_point);
+    }
+
+    /* =========================================================================
+       4. RENDER: STAFF MODE
+       ========================================================================= */
+    function renderStaffHeader() {
+      const lowCount = getReorderItems().length;
+      document.getElementById('staffHdrCount').textContent = state.products.length;
+      const el = document.getElementById('staffHdrReorder');
+      el.textContent = `재고 재주문 필요 ${lowCount}종`;
+      el.style.color = lowCount > 0 ? 'var(--down-text)' : 'var(--up-text)';
+      el.style.fontWeight = '700';
+    }
+
+    function renderDashboard() {
+      renderDateBadge();
+      const todayCat = calcTodayCategorySales();
+      const lastCat = state.lastWeekCategorySales;
+
+      const todayTotal = todayCat.reduce((a, b) => a + b, 0);
+      const lastTotal = lastCat.reduce((a, b) => a + b, 0);
+      const todayQty = state.products.reduce((s, p) => s + p.today_sales_count, 0);
+      const lowItems = getReorderItems();
+      const totalChange = getChangeRateInfo(todayTotal, lastTotal);
+
+      // KPI Cards
+      document.getElementById('kpiTodaySales').textContent = formatWon(todayTotal);
+      document.getElementById('kpiTodayQty').textContent = `${todayQty.toLocaleString('ko-KR')}개`;
+      document.getElementById('kpiLastWeekSales').textContent = formatWon(lastTotal);
+
+      const badge = document.getElementById('kpiChangeBadge');
+      badge.className = `badge ${totalChange.cls}`;
+      badge.textContent = totalChange.text;
+
+      const diffEl = document.getElementById('kpiDiffAmount');
+      diffEl.textContent = formatSignedWon(totalChange.diff);
+      diffEl.style.color = totalChange.diff > 0 ? 'var(--up-text)' : totalChange.diff < 0 ? 'var(--down-text)' : 'var(--text-primary)';
+
+      document.getElementById('kpiReorderCount').textContent = `${lowItems.length}종`;
+      document.getElementById('kpiTotalItems').textContent = `${state.products.length}종`;
+      const reBadge = document.getElementById('kpiReorderBadge');
+      reBadge.textContent = lowItems.length > 0 ? `${lowItems.length}종 경보` : '정상';
+      reBadge.className = `badge ${lowItems.length > 0 ? 'badge-down' : 'badge-up'}`;
+
+      // Category Comparison Bar Chart
+      const maxVal = Math.max(1, ...todayCat, ...lastCat);
+      const barsEl = document.getElementById('dashCategoryBars');
+      const tbodyEl = document.getElementById('dashCategoryTableBody');
+      barsEl.innerHTML = '';
+      tbodyEl.innerHTML = '';
+
+      CATEGORY_NAMES.forEach((catName, idx) => {
+        const tVal = todayCat[idx];
+        const lVal = lastCat[idx];
+        const ch = getChangeRateInfo(tVal, lVal);
+        const share = todayTotal > 0 ? (tVal / todayTotal) * 100 : 0;
+        const tWidth = Math.round((tVal / maxVal) * 100);
+        const lWidth = Math.round((lVal / maxVal) * 100);
+
+        barsEl.innerHTML += `
+          <div>
+            <div class="bar-group-head">
+              <span>${catName}</span>
+              <span class="badge ${ch.cls}">${ch.text}</span>
+            </div>
+            <div class="bar-row">
+              <span style="color:var(--brand); font-weight:700;">오늘</span>
+              <div class="bar-track"><div class="bar-fill-today" style="width:${tWidth}%"></div></div>
+              <span class="text-right tabular" style="font-weight:700;">${formatWon(tVal)}</span>
+            </div>
+            <div class="bar-row">
+              <span style="color:var(--text-muted);">저번주</span>
+              <div class="bar-track"><div class="bar-fill-last" style="width:${lWidth}%"></div></div>
+              <span class="text-right tabular" style="color:var(--text-muted);">${formatWon(lVal)}</span>
+            </div>
+          </div>
+        `;
+
+        tbodyEl.innerHTML += `
+          <tr>
+            <td style="font-weight:700;">${catName}</td>
+            <td class="text-right tabular" style="font-weight:700;">${formatWon(tVal)}</td>
+            <td class="text-right tabular" style="color:var(--text-muted);">${formatWon(lVal)}</td>
+            <td class="text-right tabular" style="color:${ch.diff > 0 ? 'var(--up-text)' : ch.diff < 0 ? 'var(--down-text)' : 'var(--text-secondary)'}; font-weight:600;">
+              ${formatSignedWon(ch.diff)}
+            </td>
+            <td class="text-center"><span class="badge ${ch.cls}">${ch.text}</span></td>
+            <td class="text-right tabular">${share.toFixed(1)}%</td>
+          </tr>
+        `;
+      });
+
+      // Today Top 5
+      const top5 = [...state.products]
+        .sort((a, b) => (b.today_sales_count * b.sell_price) - (a.today_sales_count * a.sell_price))
+        .slice(0, 5);
+
+      const top5El = document.getElementById('dashTop5List');
+      top5El.innerHTML = top5.map((p, i) => {
+        const rev = p.today_sales_count * p.sell_price;
+        return `
+          <div class="top5-item">
+            <div style="display:flex; align-items:center; gap:10px; min-width:0;">
+              <span class="rank-num ${i === 0 ? 'top1' : ''}">${i + 1}</span>
+              <div style="min-width:0;">
+                <div style="font-size:13px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(p.name)}</div>
+                <div style="font-size:11.5px; color:var(--text-muted);">${CATEGORY_NAMES[p.category]} · 오늘 ${p.today_sales_count}개 판매</div>
+              </div>
+            </div>
+            <strong class="tabular" style="font-size:13px; color:var(--brand); white-space:nowrap;">${formatWon(rev)}</strong>
+          </div>
+        `;
+      }).join('');
+
+      // Recent Logs
+      const logsEl = document.getElementById('dashRecentLogs');
+      if (state.recentLogs.length === 0) {
+        logsEl.innerHTML = `<div style="font-size:12px; color:var(--text-muted); padding:8px 0;">아직 오늘 처리된 거래 내역이 없습니다.</div>`;
+      } else {
+        logsEl.innerHTML = state.recentLogs.map((log) => `
+          <div class="log-item ${log.type === 'refund' ? 'refund' : ''}">
+            <div style="min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
+              <strong style="color:${log.type === 'refund' ? 'var(--down-text)' : 'var(--brand)'};">[${log.type === 'refund' ? '환불' : '판매'}]</strong>
+              ${escapeHtml(log.name)} (${log.qty}개)
+            </div>
+            <div style="display:flex; align-items:center; gap:8px; flex-shrink:0;">
+              <strong class="tabular">${log.type === 'refund' ? '-' : '+'}${formatWon(log.amount)}</strong>
+              <span style="color:var(--text-muted); font-size:11px;">${log.time}</span>
+            </div>
+          </div>
+        `).join('');
+      }
+    }
+
+    function renderPos() {
+      // Category pills
+      const pillsEl = document.getElementById('posCategoryPills');
+      pillsEl.innerHTML = `<button type="button" class="pill-btn ${ui.posCategory === 'all' ? 'active' : ''}" data-pos-cat="all">전체</button>` +
+        CATEGORY_NAMES.map((c, idx) => `<button type="button" class="pill-btn ${ui.posCategory === String(idx) ? 'active' : ''}" data-pos-cat="${idx}">${c}</button>`).join('');
+
+      const q = document.getElementById('posSearchInput').value.trim().toLowerCase();
+      const filtered = state.products.filter((p) => {
+        const matchCat = ui.posCategory === 'all' || String(p.category) === ui.posCategory;
+        const matchQ = !q || p.name.toLowerCase().includes(q) || String(p.id).includes(q);
+        return matchCat && matchQ;
+      });
+
+      const gridEl = document.getElementById('posProductGrid');
+      if (filtered.length === 0) {
+        gridEl.innerHTML = `<div style="grid-column:1/-1; text-align:center; padding:32px; color:var(--text-muted); font-size:13px;">검색된 상품이 없습니다.</div>`;
+      } else {
+        gridEl.innerHTML = filtered.map((p) => {
+          const isLow = p.stock < p.reorder_point;
+          return `
+            <button type="button" class="pos-card ${p.id === ui.posSelectedId ? 'selected' : ''}" data-select-pos-id="${p.id}">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:4px;">
+                <span class="mono" style="font-size:11px; color:var(--text-muted);">#${p.id}</span>
+                <span class="badge ${isLow ? 'badge-down' : 'badge-up'}">${isLow ? '재주문 필요' : '정상'}</span>
+              </div>
+              <div style="font-size:13.5px; font-weight:700; margin-bottom:6px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(p.name)}</div>
+              <div style="display:flex; justify-content:space-between; align-items:center; font-size:12px;">
+                <strong class="tabular" style="color:var(--brand);">${formatWon(p.sell_price)}</strong>
+                <span class="tabular" style="color:var(--text-secondary);">재고 ${p.stock}개</span>
+              </div>
+            </button>
+          `;
+        }).join('');
+      }
+
+      updatePosCheckoutBox();
+    }
+
+    function updatePosCheckoutBox() {
+      const p = state.products.find((item) => item.id === ui.posSelectedId);
+      const qty = Math.max(1, parseInt(document.getElementById('posQty').value, 10) || 1);
+
+      const btnSell = document.getElementById('btnPosModeSell');
+      const btnRefund = document.getElementById('btnPosModeRefund');
+      const submitBtn = document.getElementById('btnPosSubmit');
+      const totalBox = document.getElementById('posTotalBox');
+      const totalLabel = document.getElementById('posTotalLabel');
+      const totalAmt = document.getElementById('posTotalAmount');
+
+      if (ui.posMode === 'sell') {
+        btnSell.className = 'mode-switch-btn active-sell';
+        btnRefund.className = 'mode-switch-btn';
+        submitBtn.className = 'btn btn-primary btn-lg';
+        submitBtn.textContent = '판매 및 출고 완료';
+        totalBox.style.background = 'var(--brand-soft)';
+        totalBox.style.borderColor = 'var(--brand-border)';
+        totalLabel.style.color = 'var(--brand)';
+        totalLabel.textContent = '결제 예정 금액';
+        totalAmt.style.color = 'var(--brand)';
+      } else {
+        btnSell.className = 'mode-switch-btn';
+        btnRefund.className = 'mode-switch-btn active-refund';
+        submitBtn.className = 'btn btn-danger btn-lg';
+        submitBtn.textContent = '판매 취소 / 환불 확정';
+        totalBox.style.background = 'var(--down-bg)';
+        totalBox.style.borderColor = 'var(--down-border)';
+        totalLabel.style.color = 'var(--down-text)';
+        totalLabel.textContent = '환불 예정 금액';
+        totalAmt.style.color = 'var(--down-text)';
+      }
+
+      if (!p) {
+        document.getElementById('posSelName').textContent = '상품을 선택해 주세요';
+        document.getElementById('posSelMeta').textContent = '-';
+        document.getElementById('posSelPrice').textContent = '-';
+        document.getElementById('posSelStock').textContent = '-';
+        document.getElementById('posSelSold').textContent = '-';
+        document.getElementById('posSelBadge').classList.add('hidden');
+        totalAmt.textContent = '0원';
+        return;
+      }
+
+      document.getElementById('posDirectId').value = p.id;
+      document.getElementById('posSelName').textContent = p.name;
+      document.getElementById('posSelMeta').textContent = `품번 #${p.id} · ${CATEGORY_NAMES[p.category]}`;
+      document.getElementById('posSelPrice').textContent = formatWon(p.sell_price);
+      document.getElementById('posSelStock').textContent = `${p.stock}개 / ${p.reorder_point}개`;
+      document.getElementById('posSelSold').textContent = `${p.today_sales_count}개 / ${p.sales_count}개`;
+
+      const isLow = p.stock < p.reorder_point;
+      const badge = document.getElementById('posSelBadge');
+      badge.classList.remove('hidden');
+      badge.className = `badge ${isLow ? 'badge-down' : 'badge-up'}`;
+      badge.textContent = isLow ? '재주문 필요' : '정상';
+
+      totalAmt.textContent = formatWon(p.sell_price * qty);
+    }
+
+    function renderStaffInventory() {
+      const pillsEl = document.getElementById('staffInvCatPills');
+      pillsEl.innerHTML = `<button type="button" class="pill-btn ${ui.staffInvCat === 'all' ? 'active' : ''}" data-inv-cat="all">전체</button>` +
+        CATEGORY_NAMES.map((c, idx) => `<button type="button" class="pill-btn ${ui.staffInvCat === String(idx) ? 'active' : ''}" data-inv-cat="${idx}">${c}</button>`).join('');
+
+      const kw = document.getElementById('staffInvSearch').value.trim().toLowerCase();
+      const list = state.products.filter((p) => {
+        const matchCat = ui.staffInvCat === 'all' || String(p.category) === ui.staffInvCat;
+        // strstr 방식 부분 문자열 탐색
+        const matchKw = !kw || p.name.toLowerCase().includes(kw) || String(p.id).includes(kw);
+        return matchCat && matchKw;
+      });
+
+      document.getElementById('staffInvCount').textContent = list.length;
+      const tbody = document.getElementById('staffInvTableBody');
+      if (list.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="9" class="text-center" style="padding:28px; color:var(--text-muted);">일치하는 상품이 없습니다.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = list.map((p) => {
+        const isLow = p.stock < p.reorder_point;
+        return `
+          <tr>
+            <td class="mono">${p.id}</td>
+            <td style="font-weight:700;">${escapeHtml(p.name)}</td>
+            <td>${CATEGORY_NAMES[p.category]}</td>
+            <td class="text-right tabular">${formatWon(p.sell_price)}</td>
+            <td class="text-right tabular" style="font-weight:700; color:${isLow ? 'var(--down-text)' : 'inherit'};">${p.stock}개</td>
+            <td class="text-right tabular">${p.reorder_point}개</td>
+            <td class="text-right tabular">${p.today_sales_count}개</td>
+            <td class="text-right tabular">${p.sales_count}개</td>
+            <td class="text-center"><span class="badge ${isLow ? 'badge-down' : 'badge-up'}">${isLow ? '재고 재주문 필요' : '정상'}</span></td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderStaffRanking() {
+      // 원본 배열 보존 + 버블 정렬(Bubble Sort) 구현
+      const sorted = state.products.map((p) => ({ ...p }));
+      for (let i = 0; i < sorted.length - 1; i++) {
+        for (let j = 0; j < sorted.length - 1 - i; j++) {
+          if (sorted[j].sales_count < sorted[j + 1].sales_count) {
+            const temp = sorted[j];
+            sorted[j] = sorted[j + 1];
+            sorted[j + 1] = temp;
+          }
+        }
+      }
+
+      document.getElementById('staffRankTableBody').innerHTML = sorted.map((p, idx) => `
+        <tr>
+          <td class="text-center"><span class="rank-num ${idx === 0 ? 'top1' : ''}">${idx + 1}</span></td>
+          <td class="mono">${p.id}</td>
+          <td style="font-weight:700;">${escapeHtml(p.name)}</td>
+          <td>${CATEGORY_NAMES[p.category]}</td>
+          <td class="text-right tabular">${formatWon(p.sell_price)}</td>
+          <td class="text-right tabular" style="font-weight:800; color:var(--brand);">${p.sales_count}개</td>
+          <td class="text-right tabular">${formatWon(p.sales_count * p.sell_price)}</td>
+          <td class="text-right tabular">${p.stock}개</td>
+        </tr>
+      `).join('');
+    }
+
+    /* =========================================================================
+       5. RENDER: ADMIN MODE
+       ========================================================================= */
+    function renderAdminReorder() {
+      const lowItems = getReorderItems();
+      document.getElementById('adminReorderTabBadge').textContent = lowItems.length;
+
+      let totalOrderCost = 0;
+      lowItems.forEach((p) => {
+        const orderQty = Math.max(0, p.reorder_point * 2 - p.stock);
+        totalOrderCost += orderQty * p.cost_price;
+      });
+
+      document.getElementById('admAutoOrderCost').textContent = formatWon(totalOrderCost);
+      document.getElementById('btnAdminBatchReorder').disabled = lowItems.length === 0;
+
+      if (lowItems.length === 0) {
+        document.getElementById('admReorderEmpty').classList.remove('hidden');
+        document.getElementById('admReorderTableWrap').classList.add('hidden');
+        return;
+      }
+
+      document.getElementById('admReorderEmpty').classList.add('hidden');
+      document.getElementById('admReorderTableWrap').classList.remove('hidden');
+
+      document.getElementById('admReorderTableBody').innerHTML = lowItems.map((p) => {
+        const shortage = p.reorder_point - p.stock;
+        const orderQty = p.reorder_point * 2 - p.stock;
+        const estCost = orderQty * p.cost_price;
+        return `
+          <tr>
+            <td class="mono">${p.id}</td>
+            <td style="font-weight:700;">${escapeHtml(p.name)}</td>
+            <td>${CATEGORY_NAMES[p.category]}</td>
+            <td class="text-right tabular">${formatWon(p.cost_price)}</td>
+            <td class="text-right tabular" style="color:var(--down-text); font-weight:800;">${p.stock}개</td>
+            <td class="text-right tabular">${p.reorder_point}개</td>
+            <td class="text-right tabular" style="color:var(--down-text);">-${shortage}개</td>
+            <td class="text-right tabular" style="color:var(--brand); font-weight:700;">+${orderQty}개</td>
+            <td class="text-right tabular">${formatWon(estCost)}</td>
+            <td class="text-center">
+              <button type="button" class="btn btn-primary btn-sm" data-single-reorder="${p.id}">개별 발주</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderAdminCrud() {
+      document.getElementById('admCapBadge').textContent = `${state.products.length} / ${MAX_ITEMS}종`;
+      const q = document.getElementById('admCrudSearch').value.trim().toLowerCase();
+      const cat = document.getElementById('admCrudCat').value;
+
+      const list = state.products.filter((p) => {
+        const matchCat = cat === 'all' || String(p.category) === cat;
+        const matchQ = !q || p.name.toLowerCase().includes(q) || String(p.id).includes(q);
+        return matchCat && matchQ;
+      });
+
+      document.getElementById('admCrudCount').textContent = `총 ${list.length}종`;
+      document.getElementById('admCrudTableBody').innerHTML = list.map((p) => {
+        const isLow = p.stock < p.reorder_point;
+        return `
+          <tr>
+            <td class="mono">${p.id}</td>
+            <td style="font-weight:700;">${escapeHtml(p.name)}</td>
+            <td>${CATEGORY_NAMES[p.category]}</td>
+            <td class="text-right tabular">${formatWon(p.cost_price)}</td>
+            <td class="text-right tabular">${formatWon(p.sell_price)}</td>
+            <td class="text-right tabular" style="font-weight:700;">${p.stock}개</td>
+            <td class="text-right tabular">${p.reorder_point}개</td>
+            <td class="text-center"><span class="badge ${isLow ? 'badge-down' : 'badge-up'}">${isLow ? '재주문 필요' : '정상'}</span></td>
+            <td class="text-center" style="white-space:nowrap;">
+              <button type="button" class="btn btn-soft btn-sm" data-edit-id="${p.id}">수정</button>
+              <button type="button" class="btn btn-danger-soft btn-sm" data-del-id="${p.id}">삭제</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderAdminFinance() {
+      let rev = 0, cost = 0, asset = 0;
+      state.products.forEach((p) => {
+        rev += p.sales_count * p.sell_price;
+        cost += p.sales_count * p.cost_price;
+        asset += p.stock * p.cost_price;
+      });
+      const profit = rev - cost;
+      const margin = rev > 0 ? (profit / rev) * 100 : 0;
+
+      document.getElementById('finRevenue').textContent = formatWon(rev);
+      document.getElementById('finCost').textContent = formatWon(cost);
+      document.getElementById('finProfit').textContent = formatWon(profit);
+      document.getElementById('finMargin').textContent = `${margin.toFixed(2)}%`;
+      document.getElementById('finAsset').textContent = formatWon(asset);
+
+      for (let i = 0; i < 4; i++) {
+        document.getElementById(`lwCat${i}`).value = state.lastWeekCategorySales[i];
+      }
+    }
+
+    function renderAdminSystem() {
+      const isServer = state.engineMode === 'server';
+      document.getElementById('adminEngineBadge').textContent = isServer ? '2번: 로컬 C 서버' : '1번: 브라우저 단독 JS';
+      document.getElementById('btnModeBrowser').className = isServer ? 'btn btn-outline' : 'btn btn-primary';
+      document.getElementById('btnModeServer').className = isServer ? 'btn btn-primary' : 'btn btn-outline';
+      document.getElementById('serverStatusText').textContent = isServer
+        ? '현재: 로컬 C 서버 (http://localhost:8000) 연동 모드'
+        : '현재: 브라우저 localStorage 자동저장';
+    }
+
+    function renderCodeViewer() {
+      document.querySelectorAll('[data-code-tab]').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.codeTab === ui.codeTab);
+      });
+      document.getElementById('codeViewerBox').textContent = C_SOURCES[ui.codeTab];
+    }
+
+    function renderAll() {
+      renderStaffHeader();
+      renderDashboard();
+      renderPos();
+      renderStaffInventory();
+      renderStaffRanking();
+      if (ui.isAdminMode) {
+        renderAdminReorder();
+        renderAdminCrud();
+        renderAdminFinance();
+        renderAdminSystem();
+        renderCodeViewer();
+      }
+    }
+
+    /* =========================================================================
+       6. C SOURCE CODES & SERVER FILES (재고 재주문 용어 전면 통일)
+       ========================================================================= */
+    const C_SOURCES = {
+      func_h: `#ifndef FUNC_H
+#define FUNC_H
+
+#define _CRT_SECURE_NO_WARNINGS
+#pragma execution_character_set("utf-8")
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <windows.h>
+
+#define MAX_ITEMS 100
+#define MAX_CATEGORY 4
+#define NAME_LEN 50
+#define DATA_FILE "store_data.txt"
+
+typedef struct {
+    int id;                 // 품번
+    char name[NAME_LEN];    // 상품명
+    int category;           // 카테고리 (0:음료, 1:스낵, 2:생활용품, 3:신선식품)
+    int cost_price;         // 입고 원가
+    int sell_price;         // 판매 단가
+    int stock;              // 현재고
+    int reorder_point;      // 재고 재주문 기준
+    int sales_count;        // 누적 판매 수량
+} Product;
+
+extern Product inventory[MAX_ITEMS];
+extern int item_count;
+extern int category_sales[MAX_CATEGORY];
+extern const char* category_names[MAX_CATEGORY];
+
+void init_sample_data(void);
+int  load_data(void);
+void save_data(void);
+void sync_category_sales(void);
+void print_menu(void);
+void clear_input_buffer(void);
+int  find_item_index_by_id(int id);
+
+void add_item(void);
+void sell_item(void);
+void print_all(void);
+void search_item(void);
+void check_reorder_stock(void); // 재고 재주문 경보 및 자동발주
+void sort_by_sales(void);
+void show_sales_report(void);
+void manage_item(void);
+void refund_item(void);
+
+#endif`,
+
+      main_c: `#include "func.h"
+
+int main(void) {
+    int choice = -1;
+    SetConsoleOutputCP(65001);
+    SetConsoleCP(65001);
+
+    if (!load_data()) {
+        init_sample_data();
+        save_data();
+    }
+
+    while (1) {
+        print_menu();
+        if (scanf("%d", &choice) != 1) {
+            printf("\\n[오류] 숫자만 입력해 주세요.\\n");
+            clear_input_buffer();
+            continue;
+        }
+        clear_input_buffer();
+
+        if (choice == 0) {
+            save_data();
+            printf("\\n모든 데이터가 '%s'에 저장되었습니다. 종료합니다.\\n", DATA_FILE);
+            break;
+        }
+
+        switch (choice) {
+            case 1: add_item(); break;
+            case 2: sell_item(); break;
+            case 3: print_all(); break;
+            case 4: search_item(); break;
+            case 5: check_reorder_stock(); break; // 재고 재주문 경보·자동발주
+            case 6: sort_by_sales(); break;
+            case 7: show_sales_report(); break;
+            case 8: manage_item(); break;
+            case 9: refund_item(); break;
+            default: printf("\\n[경고] 0~9 사이의 번호를 선택하세요.\\n"); break;
+        }
+    }
+    return 0;
+}`,
+
+      func_c: `#include "func.h"
+
+Product inventory[MAX_ITEMS];
+int item_count = 0;
+int category_sales[MAX_CATEGORY] = { 0, 0, 0, 0 };
+const char* category_names[MAX_CATEGORY] = { "음료", "스낵", "생활용품", "신선식품" };
+
+void clear_input_buffer(void) {
+    int ch;
+    while ((ch = getchar()) != '\\n' && ch != EOF);
+}
+
+int find_item_index_by_id(int id) {
+    for (int i = 0; i < item_count; i++) {
+        if (inventory[i].id == id) return i;
+    }
+    return -1;
+}
+
+void sync_category_sales(void) {
+    for (int c = 0; c < MAX_CATEGORY; c++) category_sales[c] = 0;
+    for (int i = 0; i < item_count; i++) {
+        int cat = inventory[i].category;
+        if (cat >= 0 && cat < MAX_CATEGORY) {
+            category_sales[cat] += inventory[i].sales_count * inventory[i].sell_price;
+        }
+    }
+}
+
+/* [재고 재주문 경보 및 자동발주] */
+void check_reorder_stock(void) {
+    int low_count = 0;
+    char answer;
+    printf("\\n[5. 재고 재주문 경보 및 자동발주 시스템]\\n");
+    for (int i = 0; i < item_count; i++) {
+        if (inventory[i].stock < inventory[i].reorder_point) {
+            int shortage = inventory[i].reorder_point - inventory[i].stock;
+            printf(" [경보] 품번:%d | %-18s | 현재고:%3d개 | 재주문기준:%3d개 (부족:%3d개)\\n",
+                   inventory[i].id, inventory[i].name,
+                   inventory[i].stock, inventory[i].reorder_point, shortage);
+            low_count++;
+        }
+    }
+    if (low_count == 0) {
+        printf(" -> 모든 재고가 재고 재주문 기준 이상입니다.\\n");
+        return;
+    }
+    printf(" -> 부족 상품 %d종을 재고 재주문 기준의 2배수로 일괄 발주하시겠습니까? (Y/N): ", low_count);
+    scanf(" %c", &answer);
+    clear_input_buffer();
+    if (answer == 'Y' || answer == 'y') {
+        for (int i = 0; i < item_count; i++) {
+            if (inventory[i].stock < inventory[i].reorder_point) {
+                int target = inventory[i].reorder_point * 2;
+                inventory[i].stock = target;
+            }
+        }
+        save_data();
+        printf(" -> 일괄 자동발주 및 저장이 완료되었습니다.\\n");
+    }
+}`
+    };
+
+    const SERVER_FILES = {
+      store_cli_c: `/* store_cli.c - 2번 모드(로컬 C 서버 연동)용 CLI 엔진
+ * 빌드: cl /utf-8 store_cli.c /Fe:store_cli.exe
+ */
+#define _CRT_SECURE_NO_WARNINGS
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+int main(int argc, char* argv[]) {
+    if (argc >= 2 && strcmp(argv[1], "ping") == 0) {
+        printf("{\\"status\\":\\"ok\\",\\"engine\\":\\"C_CLI_READY\\"}\\n");
+        return 0;
+    }
+    printf("{\\"status\\":\\"ok\\",\\"message\\":\\"store_cli executed\\"}\\n");
+    return 0;
+}`,
+      server_py: `# server.py - 로컬 C 실행 파일(store_cli.exe) 브릿지 서버 (포트 8000)
+# 실행: python server.py
+from http.server import HTTPServer, BaseHTTPRequestHandler
+import subprocess, json
+
+class Handler(BaseHTTPRequestHandler):
+    def _cors(self):
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type")
+
+    def do_OPTIONS(self):
+        self.send_response(200)
+        self._cors()
+        self.end_headers()
+
+    def do_GET(self):
+        if self.path == "/api/ping":
+            try:
+                out = subprocess.check_output(["./store_cli.exe", "ping"], text=True)
+            except Exception:
+                out = json.dumps({"status": "ok", "engine": "PYTHON_BRIDGE"})
+            self.send_response(200)
+            self._cors()
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.end_headers()
+            self.wfile.write(out.encode("utf-8"))
+        else:
+            self.send_response(404)
+            self.end_headers()
+
+if __name__ == "__main__":
+    print("Smart Store Local C Bridge Server running on http://localhost:8000")
+    HTTPServer(("127.0.0.1", 8000), Handler).serve_forever()
+`
+    };
+
+    function downloadTextFile(filename, content) {
+      const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    /* =========================================================================
+       7. EVENT LISTENERS & BUSINESS ACTIONS
+       ========================================================================= */
+    function switchStaffTab(tabName) {
+      ui.staffTab = tabName;
+      document.querySelectorAll('[data-staff-tab]').forEach((b) => {
+        b.classList.toggle('active', b.dataset.staffTab === tabName);
+      });
+      document.querySelectorAll('.staff-panel').forEach((sec) => {
+        sec.classList.toggle('hidden', sec.id !== `staff-tab-${tabName}`);
+      });
+    }
+
+    function switchAdminTab(tabName) {
+      ui.adminTab = tabName;
+      document.querySelectorAll('[data-admin-tab]').forEach((b) => {
+        b.classList.toggle('active', b.dataset.adminTab === tabName);
+      });
+      document.querySelectorAll('.admin-panel').forEach((sec) => {
+        sec.classList.toggle('hidden', sec.id !== `admin-tab-${tabName}`);
+      });
+    }
+
+    function enterAdminMode() {
+      ui.isAdminMode = true;
+      document.getElementById('staffView').classList.add('hidden');
+      document.getElementById('adminView').classList.remove('hidden');
+      renderAll();
+      showToast('관리자 모드로 전환되었습니다.', 'success');
+    }
+
+    function exitAdminMode() {
+      ui.isAdminMode = false;
+      document.getElementById('adminView').classList.add('hidden');
+      document.getElementById('staffView').classList.remove('hidden');
+      renderAll();
+      showToast('관리자 모드가 잠금 처리되었습니다.', 'info');
+    }
+
+    function bindEvents() {
+      // Staff tab navigation
+      document.querySelectorAll('[data-staff-tab]').forEach((btn) => {
+        btn.addEventListener('click', () => switchStaffTab(btn.dataset.staffTab));
+      });
+      document.getElementById('btnQuickGoPos').addEventListener('click', () => switchStaffTab('pos'));
+
+      // Admin tab navigation
+      document.querySelectorAll('[data-admin-tab]').forEach((btn) => {
+        btn.addEventListener('click', () => switchAdminTab(btn.dataset.adminTab));
+      });
+
+      // Admin Auth Modal
+      const authModal = document.getElementById('adminAuthModal');
+      const authInput = document.getElementById('authPasswordInput');
+      const authErr = document.getElementById('authErrorMsg');
+
+      document.getElementById('btnOpenAdminAuth').addEventListener('click', () => {
+        authInput.value = '';
+        authErr.classList.add('hidden');
+        authModal.classList.remove('hidden');
+        setTimeout(() => authInput.focus(), 50);
+      });
+
+      document.getElementById('btnCloseAuthModal').addEventListener('click', () => {
+        authModal.classList.add('hidden');
+      });
+
+      document.getElementById('adminAuthForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        if (authInput.value === state.adminPassword) {
+          authModal.classList.add('hidden');
+          enterAdminMode();
+        } else {
+          authErr.classList.remove('hidden');
+          const box = document.getElementById('adminAuthBox');
+          box.classList.remove('shake');
+          void box.offsetWidth;
+          box.classList.add('shake');
+          authInput.select();
+        }
+      });
+
+      document.getElementById('btnAdminExitLock').addEventListener('click', exitAdminMode);
+
+      // POS Interactions
+      document.getElementById('posSearchInput').addEventListener('input', renderPos);
+      document.getElementById('posCategoryPills').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-pos-cat]');
+        if (!btn) return;
+        ui.posCategory = btn.dataset.posCat;
+        renderPos();
+      });
+
+      document.getElementById('posProductGrid').addEventListener('click', (e) => {
+        const card = e.target.closest('[data-select-pos-id]');
+        if (!card) return;
+        ui.posSelectedId = Number(card.dataset.selectPosId);
+        document.getElementById('posReorderAlert').classList.add('hidden');
+        renderPos();
+      });
+
+      document.getElementById('btnPosFindId').addEventListener('click', () => {
+        const id = parseInt(document.getElementById('posDirectId').value, 10);
+        const found = state.products.find((p) => p.id === id);
+        if (!found) {
+          showToast(`품번 #${id || ''}에 해당하는 상품이 없습니다.`, 'error');
+          return;
+        }
+        ui.posSelectedId = found.id;
+        renderPos();
+      });
+
+      document.getElementById('btnPosModeSell').addEventListener('click', () => {
+        ui.posMode = 'sell';
+        updatePosCheckoutBox();
+      });
+      document.getElementById('btnPosModeRefund').addEventListener('click', () => {
+        ui.posMode = 'refund';
+        updatePosCheckoutBox();
+      });
+
+      const qtyInput = document.getElementById('posQty');
+      document.getElementById('btnPosMinus').addEventListener('click', () => {
+        qtyInput.value = Math.max(1, (parseInt(qtyInput.value, 10) || 1) - 1);
+        updatePosCheckoutBox();
+      });
+      document.getElementById('btnPosPlus').addEventListener('click', () => {
+        qtyInput.value = (parseInt(qtyInput.value, 10) || 1) + 1;
+        updatePosCheckoutBox();
+      });
+      qtyInput.addEventListener('input', updatePosCheckoutBox);
+
+      document.getElementById('posActionForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const p = state.products.find((item) => item.id === ui.posSelectedId);
+        const qty = parseInt(qtyInput.value, 10);
+        if (!p) {
+          showToast('먼저 상품을 선택해 주세요.', 'error');
+          return;
+        }
+        if (!qty || qty <= 0) {
+          showToast('수량은 1개 이상이어야 합니다.', 'error');
+          return;
+        }
+
+        const alertBox = document.getElementById('posReorderAlert');
+        alertBox.classList.add('hidden');
+
+        if (ui.posMode === 'sell') {
+          if (p.stock < qty) {
+            showToast(`재고 부족! (요청 ${qty}개 / 현재고 ${p.stock}개)`, 'error');
+            return;
+          }
+          p.stock -= qty;
+          p.sales_count += qty;
+          p.today_sales_count += qty;
+          const amount = qty * p.sell_price;
+          addLog('sell', p.name, qty, amount);
+          saveState();
+          renderAll();
+          showToast(`[판매 완료] ${p.name} ${qty}개 (${formatWon(amount)})`, 'success');
+
+          if (p.stock < p.reorder_point) {
+            alertBox.classList.remove('hidden');
+            document.getElementById('posReorderAlertMsg').textContent =
+              `'${p.name}' 현재고(${p.stock}개)가 재고 재주문 기준(${p.reorder_point}개) 미만입니다. 관리자에게 재주문을 요청하세요.`;
+          }
+        } else {
+          if (p.today_sales_count < qty && p.sales_count < qty) {
+            showToast(`환불 불가! 누적 판매량(${p.sales_count}개)을 초과했습니다.`, 'error');
+            return;
+          }
+          p.stock += qty;
+          p.sales_count = Math.max(0, p.sales_count - qty);
+          p.today_sales_count = Math.max(0, p.today_sales_count - qty);
+          const amount = qty * p.sell_price;
+          addLog('refund', p.name, qty, amount);
+          saveState();
+          renderAll();
+          showToast(`[환불 완료] ${p.name} ${qty}개 환불 (${formatWon(amount)})`, 'warn');
+        }
+      });
+
+      // Staff Inventory Search
+      document.getElementById('staffInvSearch').addEventListener('input', renderStaffInventory);
+      document.getElementById('staffInvCatPills').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-inv-cat]');
+        if (!btn) return;
+        ui.staffInvCat = btn.dataset.invCat;
+        renderStaffInventory();
+      });
+
+      // Admin Tab 1: Reorder Batch & Single
+      document.getElementById('btnAdminBatchReorder').addEventListener('click', () => {
+        const lowItems = getReorderItems();
+        if (lowItems.length === 0) return;
+        openConfirm(
+          '일괄 자동발주 확인',
+          `재고 재주문 기준 미만 ${lowItems.length}종을 모두 기준의 2배수 수량으로 자동발주(입고)하시겠습니까?`,
+          () => {
+            lowItems.forEach((p) => {
+              p.stock = p.reorder_point * 2;
+            });
+            saveState();
+            renderAll();
+            showToast(`${lowItems.length}종 일괄 자동발주가 완료되었습니다.`, 'success');
+          }
+        );
+      });
+
+      document.getElementById('admReorderTableBody').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-single-reorder]');
+        if (!btn) return;
+        const id = Number(btn.dataset.singleReorder);
+        const p = state.products.find((item) => item.id === id);
+        if (!p) return;
+        const added = p.reorder_point * 2 - p.stock;
+        p.stock = p.reorder_point * 2;
+        saveState();
+        renderAll();
+        showToast(`[개별 발주] ${p.name} +${added}개 입고 완료`, 'success');
+      });
+
+      // Admin Tab 2: CRUD (Add / Restock / Edit / Delete)
+      document.getElementById('adminAddForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const id = parseInt(document.getElementById('admId').value, 10);
+        const rawName = document.getElementById('admName').value.trim().replace(/\|/g, '-');
+        const category = parseInt(document.getElementById('admCat').value, 10);
+        const cost_price = parseInt(document.getElementById('admCost').value, 10);
+        const sell_price = parseInt(document.getElementById('admSell').value, 10);
+        const stock = parseInt(document.getElementById('admStock').value, 10);
+        const reorder_point = parseInt(document.getElementById('admReorderPt').value, 10);
+
+        if (!id || id <= 0) { showToast('올바른 품번(양의 정수)을 입력하세요.', 'error'); return; }
+        const existing = state.products.find((p) => p.id === id);
+        if (existing) {
+          if (isNaN(stock) || stock <= 0) { showToast('기존 상품 추가 입고 수량은 1개 이상이어야 합니다.', 'error'); return; }
+          existing.stock += stock;
+          saveState();
+          renderAll();
+          showToast(`[추가 입고] '${existing.name}' 재고가 ${existing.stock}개로 증가했습니다.`, 'success');
+          return;
+        }
+
+        if (state.products.length >= MAX_ITEMS) { showToast(`최대 ${MAX_ITEMS}종까지 등록할 수 있습니다.`, 'error'); return; }
+        if (!rawName) { showToast('상품명을 입력해 주세요.', 'error'); return; }
+        if (isNaN(cost_price) || cost_price < 0 || isNaN(sell_price) || sell_price < cost_price) {
+          showToast('판매 단가는 입고 원가 이상이어야 합니다.', 'error'); return;
+        }
+        if (isNaN(stock) || stock < 0 || isNaN(reorder_point) || reorder_point < 0) {
+          showToast('재고 및 재고 재주문 기준은 0 이상이어야 합니다.', 'error'); return;
+        }
+
+        state.products.push({
+          id, name: rawName, category, cost_price, sell_price, stock, reorder_point, sales_count: 0, today_sales_count: 0
+        });
+        saveState();
+        renderAll();
+        e.target.reset();
+        showToast(`[신규 등록] '${rawName}' (#${id}) 등록 완료`, 'success');
+      });
+
+      document.getElementById('admCrudSearch').addEventListener('input', renderAdminCrud);
+      document.getElementById('admCrudCat').addEventListener('change', renderAdminCrud);
+
+      document.getElementById('admCrudTableBody').addEventListener('click', (e) => {
+        const editBtn = e.target.closest('[data-edit-id]');
+        if (editBtn) {
+          const p = state.products.find((item) => item.id === Number(editBtn.dataset.editId));
+          if (!p) return;
+          document.getElementById('editProdId').value = p.id;
+          document.getElementById('editProdName').value = p.name;
+          document.getElementById('editProdCost').value = p.cost_price;
+          document.getElementById('editProdSell').value = p.sell_price;
+          document.getElementById('editProdReorder').value = p.reorder_point;
+          document.getElementById('editProductModal').classList.remove('hidden');
+          return;
+        }
+
+        const delBtn = e.target.closest('[data-del-id]');
+        if (delBtn) {
+          const id = Number(delBtn.dataset.delId);
+          const p = state.products.find((item) => item.id === id);
+          if (!p) return;
+          openConfirm('상품 삭제 확인', `'${p.name}' (#${p.id}) 상품을 목록에서 영구 삭제하시겠습니까?`, () => {
+            state.products = state.products.filter((item) => item.id !== id);
+            saveState();
+            renderAll();
+            showToast(`'${p.name}' 상품이 삭제되었습니다.`, 'warn');
+          });
+        }
+      });
+
+      document.getElementById('btnCloseEditModal').addEventListener('click', () => {
+        document.getElementById('editProductModal').classList.add('hidden');
+      });
+
+      document.getElementById('editProductForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const id = Number(document.getElementById('editProdId').value);
+        const p = state.products.find((item) => item.id === id);
+        if (!p) return;
+
+        const name = document.getElementById('editProdName').value.trim().replace(/\|/g, '-');
+        const cost = parseInt(document.getElementById('editProdCost').value, 10);
+        const sell = parseInt(document.getElementById('editProdSell').value, 10);
+        const reorder = parseInt(document.getElementById('editProdReorder').value, 10);
+
+        if (!name || isNaN(cost) || cost < 0 || isNaN(sell) || sell < cost || isNaN(reorder) || reorder < 0) {
+          showToast('입력값을 확인하세요. (판매가는 원가 이상)', 'error');
+          return;
+        }
+
+        p.name = name;
+        p.cost_price = cost;
+        p.sell_price = sell;
+        p.reorder_point = reorder;
+        saveState();
+        document.getElementById('editProductModal').classList.add('hidden');
+        renderAll();
+        showToast(`'${p.name}' 정보가 수정되었습니다.`, 'success');
+      });
+
+      // Admin Tab 3: Last Week Sales Update
+      document.getElementById('adminLastWeekForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const next = [];
+        for (let i = 0; i < 4; i++) {
+          const val = parseInt(document.getElementById(`lwCat${i}`).value, 10);
+          if (isNaN(val) || val < 0) {
+            showToast('저번주 매출액은 0 이상의 숫자로 입력하세요.', 'error');
+            return;
+          }
+          next.push(val);
+        }
+        state.lastWeekCategorySales = next;
+        saveState();
+        renderAll();
+        showToast('저번주 당일 기준 매출액이 반영되었습니다.', 'success');
+      });
+
+      // Admin Tab 4: System Engine, Export/Import, Reset, Password
+      document.getElementById('btnModeBrowser').addEventListener('click', () => {
+        state.engineMode = 'browser';
+        saveState();
+        renderAdminSystem();
+        showToast('1번: 브라우저 단독 JS 모드로 전환되었습니다.', 'success');
+      });
+
+      document.getElementById('btnModeServer').addEventListener('click', () => {
+        state.engineMode = 'server';
+        saveState();
+        renderAdminSystem();
+        showToast('2번: 로컬 C 서버(localhost:8000) 모드로 전환되었습니다.', 'info');
+      });
+
+      document.getElementById('btnPingServer').addEventListener('click', async () => {
+        try {
+          const res = await fetch('http://localhost:8000/api/ping');
+          if (!res.ok) throw new Error();
+          showToast('로컬 C 서버(localhost:8000) 연결 성공!', 'success');
+        } catch {
+          showToast('로컬 C 서버에 연결할 수 없습니다. server.py 실행 여부를 확인하세요.', 'error');
+        }
+      });
+
+      document.getElementById('btnExportTxt').addEventListener('click', () => {
+        const lines = state.products.map((p) =>
+          `${p.id}|${p.name}|${p.category}|${p.cost_price}|${p.sell_price}|${p.stock}|${p.reorder_point}|${p.sales_count}`
+        ).join('\n');
+        downloadTextFile('store_data.txt', lines + '\n');
+        showToast('store_data.txt 파일이 다운로드되었습니다.', 'success');
+      });
+
+      document.getElementById('fileImportTxt').addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          const lines = String(reader.result || '').split(/\r?\n/).filter(Boolean);
+          const loaded = [];
+          lines.forEach((line) => {
+            const parts = line.split('|');
+            if (parts.length >= 8) {
+              const id = parseInt(parts[0], 10);
+              const cat = parseInt(parts[2], 10);
+              if (!isNaN(id) && cat >= 0 && cat < 4) {
+                loaded.push({
+                  id,
+                  name: parts[1].trim(),
+                  category: cat,
+                  cost_price: parseInt(parts[3], 10) || 0,
+                  sell_price: parseInt(parts[4], 10) || 0,
+                  stock: parseInt(parts[5], 10) || 0,
+                  reorder_point: parseInt(parts[6], 10) || 0,
+                  sales_count: parseInt(parts[7], 10) || 0,
+                  today_sales_count: 0
+                });
+              }
+            }
+          });
+          if (loaded.length === 0) {
+            showToast('유효한 파이프(|) 형식 데이터가 없습니다.', 'error');
+            return;
+          }
+          state.products = loaded.slice(0, MAX_ITEMS);
+          saveState();
+          renderAll();
+          showToast(`store_data.txt에서 ${state.products.length}종을 불러왔습니다.`, 'success');
+        };
+        reader.readAsText(file, 'utf-8');
+        e.target.value = '';
+      });
+
+      document.getElementById('btnResetSample30').addEventListener('click', () => {
+        openConfirm('초기 데이터 리셋', '현재 데이터를 모두 지우고 초기 샘플 30종 상태로 되돌리시겠습니까?', () => {
+          resetToSample30(true);
+        });
+      });
+
+      document.getElementById('adminPwChangeForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const cur = document.getElementById('pwCurrent').value;
+        const next = document.getElementById('pwNew').value;
+        if (cur !== state.adminPassword) {
+          showToast('현재 비밀번호가 일치하지 않습니다.', 'error');
+          return;
+        }
+        if (next.length < 4) {
+          showToast('새 비밀번호는 4자 이상으로 입력하세요.', 'error');
+          return;
+        }
+        state.adminPassword = next;
+        saveState();
+        e.target.reset();
+        showToast('관리자 비밀번호가 변경되었습니다.', 'success');
+      });
+
+      // Admin Tab 5: Code Viewer & Downloads
+      document.querySelectorAll('[data-code-tab]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          ui.codeTab = btn.dataset.codeTab;
+          renderCodeViewer();
+        });
+      });
+
+      document.getElementById('btnCopyCode').addEventListener('click', () => {
+        const text = C_SOURCES[ui.codeTab];
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        ta.remove();
+        showToast(`${ui.codeTab.replace('_', '.')} 코드가 클립보드에 복사되었습니다.`, 'success');
+      });
+
+      document.getElementById('btnDlStoreCli').addEventListener('click', () => {
+        downloadTextFile('store_cli.c', SERVER_FILES.store_cli_c);
+        showToast('store_cli.c 파일이 다운로드되었습니다.', 'success');
+      });
+
+      document.getElementById('btnDlServerPy').addEventListener('click', () => {
+        downloadTextFile('server.py', SERVER_FILES.server_py);
+        showToast('server.py 파일이 다운로드되었습니다.', 'success');
+      });
+
+      // Confirm Modal buttons
+      document.getElementById('btnConfirmCancel').addEventListener('click', () => {
+        document.getElementById('confirmModal').classList.add('hidden');
+        ui.confirmCallback = null;
+      });
+      document.getElementById('btnConfirmOk').addEventListener('click', () => {
+        document.getElementById('confirmModal').classList.add('hidden');
+        if (typeof ui.confirmCallback === 'function') {
+          ui.confirmCallback();
+          ui.confirmCallback = null;
+        }
+      });
+    }
+
+    // Bootstrap
+    loadState();
+    bindEvents();
+    renderAll();
+  </script>
+</body>
+</html>
